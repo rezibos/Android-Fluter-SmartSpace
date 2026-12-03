@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Opsi Redesign Grafik Sensor</title>
+  <style>
+    *{box-sizing:border-box}body{margin:0;background:#171214;color:#2a1820;font-family:Inter,system-ui,sans-serif}.page{max-width:1380px;margin:auto;padding:42px}.intro{color:#fff;margin-bottom:28px}.intro h1{font-size:32px;margin:0 0 8px}.intro p{color:#c8bbc0;margin:0}.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:24px}.option{background:#f8f3ef;border-radius:30px;padding:20px;box-shadow:0 18px 60px #0007}.tag{font-size:11px;font-weight:800;letter-spacing:1.4px;color:#8a1738}.option h2{margin:5px 0 4px;font-size:20px}.desc{font-size:13px;color:#75666c;margin:0 0 18px;min-height:38px}.phone{background:#fffaf6;border:1px solid #e6dcd7;border-radius:24px;padding:18px;min-height:650px}.header{display:flex;justify-content:space-between;align-items:flex-start}.eyebrow{font-size:9px;font-weight:800;letter-spacing:1.2px}.title{font-size:25px;font-weight:850;margin-top:3px}.updated{font-size:10px;color:#87767c;padding-top:6px}.alert{margin:18px 0;background:#f7dfe3;color:#8b1535;border-left:4px solid #a4153e;border-radius:10px;padding:11px 12px;font-size:11px;font-weight:700}.tabs{display:flex;gap:7px;margin:14px 0}.tab{border:1px solid #d7ccca;border-radius:99px;padding:7px 11px;font-size:10px;font-weight:700}.tab.active{background:#841b3a;color:white;border-color:#841b3a}.hero{display:flex;align-items:end;justify-content:space-between;margin:16px 0 7px}.metric{font-size:12px;color:#7c6c71}.value{font-size:38px;font-weight:850}.delta{font-size:10px;color:#b52d49}.chart{height:210px;border-bottom:1px solid #d8cecb;position:relative;background:repeating-linear-gradient(to bottom,transparent 0,transparent 51px,#ece4e1 52px)}svg{position:absolute;inset:12px 0 8px;width:100%;height:185px}.line{fill:none;stroke:#861a3a;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}.threshold{stroke:#d65f73;stroke-width:1.5;stroke-dasharray:5 5}.axis{display:flex;justify-content:space-between;color:#928288;font-size:9px;margin-top:7px}.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:20px}.stat{padding:13px 10px;border-top:1px solid #d9cecb}.stat b{display:block;font-size:17px}.stat span{font-size:9px;color:#88777d}.mini{border-top:1px solid #ddd2ce;padding:15px 0}.mini-head{display:flex;justify-content:space-between}.mini strong{font-size:12px}.mini b{font-size:20px}.mini-chart{height:55px;position:relative;margin-top:7px}.mini-chart svg{height:50px;inset:0}.summary{margin-top:18px;border-top:1px solid #ded4d0}.row{display:flex;justify-content:space-between;padding:13px 0;border-bottom:1px solid #eee6e2;font-size:11px}.row b{font-size:13px}.note{margin-top:15px;font-size:10px;color:#827278;line-height:1.5}.recommended{outline:3px solid #a52a4b}.choice{margin-top:16px;color:#fff;text-align:center;font-weight:800;font-size:15px}.recommended .choice{color:#f1a9bc}
+  </style>
+</head>
+<body><main class="page">
+  <div class="intro"><h1>Arah baru layar Grafik Sensor</h1><p>Semua opsi menghapus badge LIVE, kartu dekoratif, ikon berlebihan, dan memakai data Firebase 24 jam.</p></div>
+  <section class="grid">
+    <article class="option recommended">
+      <div class="tag">A · REKOMENDASI</div><h2>Focused Analytics</h2><p class="desc">Satu grafik utama yang benar-benar terbaca, metrik dipilih lewat tab, ringkasan penting di bawah.</p>
+      <div class="phone"><div class="header"><div><div class="eyebrow">PANTAUAN 24 JAM</div><div class="title">Grafik sensor</div></div><div class="updated">Diperbarui 1 mnt lalu</div></div>
+        <div class="alert">Gas melewati ambang aman · 551 / 400</div><div class="tabs"><div class="tab active">Gas</div><div class="tab">Suhu</div><div class="tab">Udara</div><div class="tab">Tanah</div></div>
+        <div class="hero"><div><div class="metric">GAS SEKARANG</div><div class="value">551</div></div><div class="delta">+38% dari ambang</div></div>
+        <div class="chart"><svg viewBox="0 0 300 180" preserveAspectRatio="none"><line class="threshold" x1="0" y1="78" x2="300" y2="78"/><polyline class="line" points="0,142 28,130 58,135 88,112 118,119 150,92 182,106 215,60 244,84 270,45 300,66"/></svg></div><div class="axis"><span>00.00</span><span>06.00</span><span>12.00</span><span>18.00</span><span>Sekarang</span></div>
+        <div class="stats"><div class="stat"><b>612</b><span>PUNCAK</span></div><div class="stat"><b>284</b><span>RATA-RATA</span></div><div class="stat"><b>400</b><span>AMBANG</span></div></div><p class="note">Grafik menjadi pusat layar. Status hujan dan sensor lain hanya muncul saat metriknya dipilih.</p>
+      </div><div class="choice">Pilih A</div>
+    </article>
+    <article class="option">
+      <div class="tag">B</div><h2>All Trends</h2><p class="desc">Empat grafik mini terlihat sekaligus untuk membandingkan semua sensor tanpa berpindah tab.</p>
+      <div class="phone"><div class="header"><div><div class="eyebrow">RIWAYAT SENSOR</div><div class="title">24 jam terakhir</div></div><div class="updated">1 mnt lalu</div></div><div class="alert">Peringatan gas · nilai saat ini 551</div>
+        <div class="mini"><div class="mini-head"><strong>Gas</strong><b>551</b></div><div class="mini-chart"><svg viewBox="0 0 300 50" preserveAspectRatio="none"><polyline class="line" points="0,40 45,36 85,42 125,25 165,31 205,12 250,27 300,8"/></svg></div></div>
+        <div class="mini"><div class="mini-head"><strong>Suhu</strong><b>28.3°</b></div><div class="mini-chart"><svg viewBox="0 0 300 50" preserveAspectRatio="none"><polyline class="line" points="0,30 50,25 100,27 150,20 200,23 250,18 300,21"/></svg></div></div>
+        <div class="mini"><div class="mini-head"><strong>Kelembapan udara</strong><b>67%</b></div><div class="mini-chart"><svg viewBox="0 0 300 50" preserveAspectRatio="none"><polyline class="line" points="0,18 50,22 100,16 150,28 200,25 250,34 300,29"/></svg></div></div>
+        <div class="mini"><div class="mini-head"><strong>Tanah</strong><b>Normal</b></div><div class="mini-chart"><svg viewBox="0 0 300 50" preserveAspectRatio="none"><polyline class="line" points="0,28 50,30 100,25 150,26 200,20 250,22 300,18"/></svg></div></div><p class="note">Padat dan informatif, tetapi tiap grafik memiliki ruang lebih kecil untuk label dan titik detail.</p>
+      </div><div class="choice">Pilih B</div>
+    </article>
+    <article class="option">
+      <div class="tag">C</div><h2>Chart + Health Summary</h2><p class="desc">Grafik besar tetap fokus, tetapi bagian bawah menjadi daftar kesehatan seluruh sensor.</p>
+      <div class="phone"><div class="header"><div><div class="eyebrow">ANALISIS RUANG</div><div class="title">Tren sensor</div></div><div class="updated">1 mnt lalu</div></div><div class="tabs"><div class="tab active">Gas</div><div class="tab">Suhu</div><div class="tab">Lainnya</div></div>
+        <div class="hero"><div><div class="metric">GAS · 24 JAM</div><div class="value">551</div></div><div class="delta">Bahaya</div></div><div class="chart"><svg viewBox="0 0 300 180" preserveAspectRatio="none"><line class="threshold" x1="0" y1="78" x2="300" y2="78"/><polyline class="line" points="0,140 35,126 68,132 105,104 140,115 175,81 210,94 245,48 275,71 300,56"/></svg></div><div class="axis"><span>00.00</span><span>06.00</span><span>12.00</span><span>18.00</span><span>24.00</span></div>
+        <div class="summary"><div class="row"><span>Suhu ruangan</span><b>28.3° · Normal</b></div><div class="row"><span>Kelembapan</span><b>67% · Normal</b></div><div class="row"><span>Tanah</span><b>2747 · Normal</b></div><div class="row"><span>Hujan</span><b>Tidak hujan</b></div></div><p class="note">Lebih seimbang antara grafik dan kondisi terkini, tanpa kartu-kartu besar.</p>
+      </div><div class="choice">Pilih C</div>
+    </article>
+  </section>
+</main></body></html>

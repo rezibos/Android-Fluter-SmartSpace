@@ -1,0 +1,90 @@
+import 'room_mapping.dart';
+
+/// Klasifikasi nilai analog sensor kelembapan tanah.
+enum SoilState { wet, normal, dry }
+
+/// Salinan kondisi ESP32 pada satu waktu polling.
+///
+/// Model ini menjadi batas antara format JSON firmware dan tampilan Flutter.
+/// Nilai yang hilang memakai nilai aman nol atau `false` agar respons firmware
+/// lama tidak menyebabkan aplikasi berhenti.
+class SensorSnapshot {
+  const SensorSnapshot({
+    required this.temperature,
+    required this.humidity,
+    required this.soil,
+    required this.rain,
+    required this.gas,
+    required this.lightStates,
+    required this.relayOn,
+    this.recordedAt,
+    this.availableSensorKeys = const {'suhu', 'udara', 'tanah', 'hujan', 'gas'},
+  });
+
+  /// Mengubah respons `GET /sensor` menjadi data bertipe yang dipakai UI.
+  factory SensorSnapshot.fromJson(Map<String, dynamic> json) {
+    double number(String key) => (json[key] as num?)?.toDouble() ?? 0;
+    bool state(String key) => switch (json[key]) {
+      final bool value => value,
+      final num value => value == 1,
+      _ => false,
+    };
+    final timestamp = (json['timestamp'] as num?)?.toInt();
+
+    return SensorSnapshot(
+      temperature: number('suhu'),
+      humidity: number('udara'),
+      soil: number('tanah').round(),
+      rain: number('hujan').round(),
+      gas: number('gas').round(),
+      lightStates: {
+        // ID dan polaritas diterjemahkan agar status kartu sesuai lampu fisik.
+        for (final room in const ['kamar', 'tengah', 'dapur', 'depan', 'art'])
+          uiRoomFor(room): uiLightStatusFor(uiRoomFor(room), state(room)),
+      },
+      relayOn: state('relay'),
+      recordedAt: timestamp == null
+          ? null
+          : DateTime.fromMillisecondsSinceEpoch(timestamp),
+      availableSensorKeys: {
+        for (final key in const ['suhu', 'udara', 'tanah', 'hujan', 'gas'])
+          if (json[key] is num) key,
+      },
+    );
+  }
+
+  final double temperature;
+  final double humidity;
+  final int soil;
+  final int rain;
+  final int gas;
+  final Map<String, bool> lightStates;
+  final bool relayOn;
+  final DateTime? recordedAt;
+  final Set<String> availableSensorKeys;
+
+  SensorSnapshot recordedAtTime(DateTime value) => SensorSnapshot(
+    temperature: temperature,
+    humidity: humidity,
+    soil: soil,
+    rain: rain,
+    gas: gas,
+    lightStates: lightStates,
+    relayOn: relayOn,
+    recordedAt: value,
+    availableSensorKeys: availableSensorKeys,
+  );
+
+  /// Firmware mengirim nilai kecil ketika permukaan sensor terkena air.
+  bool get isRaining => rain < 2500;
+
+  /// Ambang gas dapat diatur dari pengaturan aplikasi.
+  bool isGasDanger(int threshold) => gas > threshold;
+
+  /// Mengubah nilai ADC tanah menjadi status yang lebih mudah dibaca UI.
+  SoilState get soilState => soil >= 2800
+      ? SoilState.dry
+      : soil <= 1600
+      ? SoilState.wet
+      : SoilState.normal;
+}

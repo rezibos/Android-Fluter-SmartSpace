@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "1054715900538",
+    "project_id": "smartspace-61853",
+    "storage_bucket": "smartspace-61853.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1054715900538:android:5971602a325b63dcc201c3",
+        "android_client_info": {
+          "package_name": "com.example.witdget"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBqrqje7M7Qk7ZpmZOed-nCAMkrvZ5_Nfg"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

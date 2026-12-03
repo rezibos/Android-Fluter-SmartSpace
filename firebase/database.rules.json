@@ -1,0 +1,46 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "deviceWriters": {
+      ".read": false,
+      ".write": false
+    },
+    "devices": {
+      "$deviceId": {
+        ".read": "auth !== null",
+        ".write": "auth !== null && root.child('deviceWriters').child(auth.uid).val() === true && $deviceId === 'hub-utama'",
+        "latest": {
+          ".validate": "newData.hasChildren(['suhu','udara','tanah','hujan','gas','kamar','tengah','dapur','depan','art','relay','timestamp'])",
+          "suhu": { ".validate": "newData.isNumber() && newData.val() >= -20 && newData.val() <= 80" },
+          "udara": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100" },
+          "tanah": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 4095" },
+          "hujan": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 4095" },
+          "gas": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 4095" },
+          "kamar": { ".validate": "newData.isBoolean()" },
+          "tengah": { ".validate": "newData.isBoolean()" },
+          "dapur": { ".validate": "newData.isBoolean()" },
+          "depan": { ".validate": "newData.isBoolean()" },
+          "art": { ".validate": "newData.isBoolean()" },
+          "relay": { ".validate": "newData.isBoolean()" },
+          "timestamp": { ".validate": "newData.isNumber() && newData.val() > 1700000000000" },
+          "$other": { ".validate": false }
+        },
+        "history": {
+          ".indexOn": ["timestamp"],
+          "$recordId": {
+            ".validate": "newData.hasChildren(['suhu','udara','tanah','hujan','gas','timestamp'])",
+            "suhu": { ".validate": "newData.isNumber() && newData.val() >= -20 && newData.val() <= 80" },
+            "udara": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100" },
+            "tanah": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 4095" },
+            "hujan": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 4095" },
+            "gas": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 4095" },
+            "timestamp": { ".validate": "newData.isNumber() && newData.val() > 1700000000000" },
+            "$other": { ".validate": false }
+          }
+        },
+        "$other": { ".validate": false }
+      }
+    }
+  }
+}
