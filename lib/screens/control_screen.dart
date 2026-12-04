@@ -16,6 +16,7 @@ String greetingForHour(int hour) {
 class ControlScreen extends StatefulWidget {
   const ControlScreen({
     super.key,
+    required this.profileName,
     required this.rooms,
     required this.energyUsage,
     required this.snapshot,
@@ -36,6 +37,7 @@ class ControlScreen extends StatefulWidget {
     required this.onViewElectricity,
   });
 
+  final String profileName;
   final List<RoomLight> rooms;
   final EnergyUsage energyUsage;
   final SensorSnapshot? snapshot;
@@ -145,7 +147,8 @@ class _ControlScreenState extends State<ControlScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              '${_greeting.toUpperCase()}, WILLY',
+              '${_greeting.toUpperCase()}, '
+              '${widget.profileName.trim().isEmpty ? 'PENGGUNA' : widget.profileName.trim().toUpperCase()}',
               style: TextStyle(
                 color: context.space.inkMuted,
                 fontSize: 10,
@@ -347,7 +350,6 @@ class _ControlScreenState extends State<ControlScreen> {
   Widget _conditionPanel(BuildContext context) {
     final temperature = snapshot?.temperature;
     final humidity = snapshot?.humidity.round();
-    final danger = snapshot?.isGasDanger(gasThreshold) ?? false;
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
@@ -438,7 +440,6 @@ class _ControlScreenState extends State<ControlScreen> {
                   context,
                   Icons.warning_amber_rounded,
                   'Gas',
-                  danger: danger,
                 ),
               ),
               const SizedBox(width: 8),

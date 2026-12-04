@@ -6,6 +6,7 @@ import '../widgets/space_widgets.dart';
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({
     super.key,
+    required this.profileName,
     required this.connected,
     required this.host,
     required this.gasThreshold,
@@ -22,6 +23,7 @@ class SettingsScreen extends StatelessWidget {
     required this.onLogout,
   });
 
+  final String profileName;
   final bool connected;
   final String host;
   final int gasThreshold;
@@ -38,177 +40,198 @@ class SettingsScreen extends StatelessWidget {
   final Future<void> Function() onLogout;
 
   @override
-  Widget build(BuildContext context) => RefreshIndicator(
-    color: context.space.active,
-    backgroundColor: context.space.surface,
-    onRefresh: onRefresh,
-    child: ListView(
-      key: const PageStorageKey('settings'),
-      physics: const AlwaysScrollableScrollPhysics(),
-      padding: const EdgeInsets.fromLTRB(20, 24, 20, 120),
-      children: [
-        const Text(
-          'AKUN',
-          style: TextStyle(
-            fontSize: 11,
-            fontWeight: FontWeight.w700,
-            letterSpacing: 1.2,
-          ),
-        ),
-        const SizedBox(height: 4),
-        const Text(
-          'Pengaturan',
-          style: TextStyle(fontSize: 28, fontWeight: FontWeight.w800),
-        ),
-        const SizedBox(height: 22),
-        _card(
-          context,
-          child: InkWell(
-            onTap: onProfileTap,
-            child: Row(
-              children: [
-                CircleAvatar(
-                  radius: 28,
-                  backgroundColor: context.space.muted,
-                  child: Icon(Icons.person_outline, color: context.space.ink),
-                ),
-                const SizedBox(width: 14),
-                const Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Willy',
-                        style: TextStyle(
-                          fontWeight: FontWeight.w700,
-                          fontSize: 16,
-                        ),
-                      ),
-                      Text('Profil lokal', style: TextStyle(fontSize: 12)),
-                    ],
-                  ),
-                ),
-                const Icon(Icons.chevron_right_rounded),
-              ],
+  Widget build(BuildContext context) => SafeArea(
+    bottom: false,
+    child: RefreshIndicator(
+      color: context.space.active,
+      backgroundColor: context.space.surface,
+      onRefresh: onRefresh,
+      child: ListView(
+        key: const PageStorageKey('settings'),
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(20, 24, 20, 120),
+        children: [
+          Text(
+            'NEKOUSE',
+            style: TextStyle(
+              color: context.space.inkMuted,
+              fontSize: 11,
+              fontWeight: FontWeight.w800,
+              letterSpacing: 1.4,
             ),
           ),
-        ),
-        const SizedBox(height: 12),
-        _card(
-          context,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+          const SizedBox(height: 4),
+          const Text(
+            'Pengaturan',
+            style: TextStyle(fontSize: 28, fontWeight: FontWeight.w800),
+          ),
+          const SizedBox(height: 20),
+          Material(
+            color: context.space.active,
+            borderRadius: BorderRadius.circular(22),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: onProfileTap,
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Row(
+                  children: [
+                    CircleAvatar(
+                      radius: 24,
+                      backgroundColor: context.space.onActive,
+                      child: Text(
+                        profileName.trim().isEmpty
+                            ? '?'
+                            : profileName.trim()[0].toUpperCase(),
+                        style: TextStyle(
+                          color: context.space.active,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 13),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            profileName,
+                            style: TextStyle(
+                              color: context.space.onActive,
+                              fontSize: 15,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            'Profil Firebase',
+                            style: TextStyle(
+                              color: context.space.onActive.withValues(
+                                alpha: .72,
+                              ),
+                              fontSize: 12,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Icon(
+                      Icons.chevron_right_rounded,
+                      color: context.space.onActive,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          _sectionLabel(context, 'PERANGKAT'),
+          _settingsGroup(
+            context,
             children: [
-              const Text(
-                'PERANGKAT UTAMA',
-                style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: .8,
+              _settingsRow(
+                context,
+                icon: Icons.hub_outlined,
+                title: 'Smart Space Hub',
+                subtitle: host,
+                trailing: Text(
+                  connected ? 'Terhubung' : 'Terputus',
+                  style: TextStyle(
+                    color: connected ? SpacePalette.safe : SpacePalette.danger,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w800,
+                  ),
                 ),
               ),
-              const SizedBox(height: 14),
-              Row(
-                children: [
-                  Icon(
-                    Icons.hub_outlined,
-                    color: connected
-                        ? SpacePalette.safe
-                        : context.space.inkMuted,
-                  ),
-                  const SizedBox(width: 10),
-                  const Expanded(
-                    child: Text(
-                      'Smart Space Hub',
-                      style: TextStyle(fontWeight: FontWeight.w700),
+              _divider(context),
+              _settingsRow(
+                context,
+                icon: Icons.wifi_rounded,
+                title: 'Alamat IP',
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      'Ubah & tes',
+                      style: TextStyle(
+                        color: context.space.inkMuted,
+                        fontSize: 12,
+                      ),
                     ),
-                  ),
-                  Text(
-                    connected ? 'Terhubung' : 'Terputus',
-                    style: TextStyle(
-                      color: connected
-                          ? SpacePalette.safe
-                          : SpacePalette.danger,
-                      fontWeight: FontWeight.w700,
+                    const SizedBox(width: 2),
+                    Icon(
+                      Icons.chevron_right_rounded,
+                      color: context.space.inkMuted,
                     ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              Text(host, style: TextStyle(color: context.space.inkMuted)),
-              const SizedBox(height: 14),
-              SizedBox(
-                width: double.infinity,
-                child: OutlinedButton(
-                  onPressed: onEditHost,
-                  child: const Text('Ubah dan tes alamat IP'),
+                  ],
                 ),
+                onTap: onEditHost,
               ),
             ],
           ),
-        ),
-        const SizedBox(height: 24),
-        const Text(
-          'Keamanan Sensor',
-          style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
-        ),
-        const SizedBox(height: 12),
-        _card(
-          context,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+          _sectionLabel(context, 'KEAMANAN SENSOR'),
+          _settingsGroup(
+            context,
             children: [
-              Row(
-                children: [
-                  const Expanded(
-                    child: Text(
-                      'Batas Gas',
-                      style: TextStyle(
-                        fontWeight: FontWeight.w700,
-                        fontSize: 16,
+              Padding(
+                padding: const EdgeInsets.fromLTRB(14, 14, 14, 10),
+                child: Column(
+                  children: [
+                    Row(
+                      children: [
+                        _leadingIcon(context, Icons.speed_rounded),
+                        const SizedBox(width: 12),
+                        const Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Batas Gas',
+                                style: TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              SizedBox(height: 2),
+                              Text(
+                                'Ambang peringatan',
+                                style: TextStyle(fontSize: 11),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Text(
+                          '$gasThreshold',
+                          style: TextStyle(
+                            color: context.space.active,
+                            fontSize: 19,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    Slider(
+                      value: gasThreshold.toDouble(),
+                      min: 100,
+                      max: 600,
+                      divisions: 50,
+                      onChanged: (value) => onThresholdChanged(value.round()),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 2),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          _rangeLabel(context, 'Aman'),
+                          _rangeLabel(context, 'Waspada'),
+                          _rangeLabel(context, 'Bahaya'),
+                        ],
                       ),
                     ),
-                  ),
-                  Text(
-                    '$gasThreshold',
-                    style: const TextStyle(
-                      fontSize: 24,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                ],
-              ),
-              Slider(
-                value: gasThreshold.toDouble(),
-                min: 100,
-                max: 600,
-                divisions: 50,
-                onChanged: (value) => onThresholdChanged(value.round()),
-              ),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text('Aman', style: TextStyle(color: context.space.inkMuted)),
-                  Text(
-                    'Ambang',
-                    style: TextStyle(color: context.space.inkMuted),
-                  ),
-                  Text(
-                    'Bahaya',
-                    style: TextStyle(color: context.space.inkMuted),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
-              Text(
-                'Preferensi ini tersimpan selama aplikasi berjalan. Dukungan buzzer perangkat memerlukan firmware.',
-                style: TextStyle(
-                  color: context.space.inkMuted,
-                  height: 1.4,
-                  fontSize: 12,
+                  ],
                 ),
               ),
-              const Divider(height: 30),
+              _divider(context),
               _switchRow(
                 context,
                 Icons.volume_up_outlined,
@@ -216,57 +239,254 @@ class SettingsScreen extends StatelessWidget {
                 buzzerEnabled,
                 onBuzzerChanged,
               ),
-              const SizedBox(height: 16),
+              _divider(context),
               _switchRow(
                 context,
-                Icons.notifications_none,
+                Icons.notifications_none_rounded,
                 'Notifikasi Peringatan',
                 notificationsEnabled,
                 onNotificationsChanged,
               ),
             ],
           ),
-        ),
-        const SizedBox(height: 24),
-        const Text(
-          'Tema',
-          style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
-        ),
-        const SizedBox(height: 12),
-        Row(
-          children: [
-            Expanded(
-              child: _themeChoice(
-                context,
-                'Maroon',
-                SpaceThemeMode.monochrome,
-                const Color(0xFF7A1F35),
+          _sectionLabel(context, 'TAMPILAN'),
+          _settingsGroup(
+            context,
+            children: [
+              Padding(
+                padding: const EdgeInsets.all(14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Warna tema',
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    _themeSelector(context),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          TextButton.icon(
+            onPressed: () => _confirmLogout(context),
+            style: TextButton.styleFrom(
+              foregroundColor: SpacePalette.danger,
+              backgroundColor: SpacePalette.danger.withValues(alpha: .08),
+              minimumSize: const Size.fromHeight(48),
+              side: BorderSide(
+                color: SpacePalette.danger.withValues(alpha: .18),
+              ),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
               ),
             ),
+            icon: const Icon(Icons.logout_rounded),
+            label: const Text('Keluar dari akun'),
+          ),
+        ],
+      ),
+    ),
+  );
+
+  Widget _sectionLabel(BuildContext context, String label) => Padding(
+    padding: const EdgeInsets.fromLTRB(6, 24, 6, 8),
+    child: Text(
+      label,
+      style: TextStyle(
+        color: context.space.inkMuted,
+        fontSize: 10,
+        fontWeight: FontWeight.w800,
+        letterSpacing: 1.1,
+      ),
+    ),
+  );
+
+  Widget _settingsGroup(
+    BuildContext context, {
+    required List<Widget> children,
+  }) => Container(
+    clipBehavior: Clip.antiAlias,
+    decoration: BoxDecoration(
+      color: context.space.surface,
+      borderRadius: BorderRadius.circular(19),
+      border: Border.all(color: context.space.border),
+    ),
+    child: Column(children: children),
+  );
+
+  Widget _settingsRow(
+    BuildContext context, {
+    required IconData icon,
+    required String title,
+    String? subtitle,
+    required Widget trailing,
+    VoidCallback? onTap,
+  }) => Material(
+    color: Colors.transparent,
+    child: InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Row(
+          children: [
+            _leadingIcon(context, icon),
             const SizedBox(width: 12),
             Expanded(
-              child: _themeChoice(
-                context,
-                'Oranye',
-                SpaceThemeMode.orange,
-                const Color(0xFFFF6A1A),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: const TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  if (subtitle != null) ...[
+                    const SizedBox(height: 2),
+                    Text(
+                      subtitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: context.space.inkMuted,
+                        fontSize: 11,
+                      ),
+                    ),
+                  ],
+                ],
               ),
             ),
+            const SizedBox(width: 10),
+            trailing,
           ],
         ),
-        const SizedBox(height: 24),
-        OutlinedButton.icon(
-          onPressed: () => _confirmLogout(context),
-          style: OutlinedButton.styleFrom(
-            foregroundColor: SpacePalette.danger,
-            minimumSize: const Size.fromHeight(52),
+      ),
+    ),
+  );
+
+  Widget _leadingIcon(BuildContext context, IconData icon) => Container(
+    width: 36,
+    height: 36,
+    decoration: BoxDecoration(
+      color: context.space.muted,
+      borderRadius: BorderRadius.circular(11),
+    ),
+    child: Icon(icon, color: context.space.active, size: 19),
+  );
+
+  Widget _divider(BuildContext context) =>
+      Divider(height: 1, thickness: 1, indent: 62, color: context.space.border);
+
+  Widget _switchRow(
+    BuildContext context,
+    IconData icon,
+    String label,
+    bool value,
+    ValueChanged<bool> onChanged,
+  ) => Padding(
+    padding: const EdgeInsets.all(14),
+    child: Row(
+      children: [
+        _leadingIcon(context, icon),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Text(
+            label,
+            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
           ),
-          icon: const Icon(Icons.logout_rounded),
-          label: const Text('Keluar'),
+        ),
+        SpaceToggle(value: value, onChanged: onChanged),
+      ],
+    ),
+  );
+
+  Widget _rangeLabel(BuildContext context, String label) => Text(
+    label,
+    style: TextStyle(
+      color: context.space.inkMuted,
+      fontSize: 12,
+      fontWeight: FontWeight.w600,
+    ),
+  );
+
+  Widget _themeSelector(BuildContext context) => Container(
+    padding: const EdgeInsets.all(4),
+    decoration: BoxDecoration(
+      color: context.space.muted,
+      borderRadius: BorderRadius.circular(13),
+    ),
+    child: Row(
+      children: [
+        Expanded(
+          child: _themeChoice(
+            context,
+            'Maroon',
+            SpaceThemeMode.monochrome,
+            const Color(0xFF7A1F35),
+          ),
+        ),
+        const SizedBox(width: 4),
+        Expanded(
+          child: _themeChoice(
+            context,
+            'Oranye',
+            SpaceThemeMode.orange,
+            const Color(0xFFFF6A1A),
+          ),
         ),
       ],
     ),
   );
+
+  Widget _themeChoice(
+    BuildContext context,
+    String label,
+    SpaceThemeMode value,
+    Color swatch,
+  ) {
+    final selected = themeMode == value;
+    return Material(
+      color: selected ? context.space.surface : Colors.transparent,
+      borderRadius: BorderRadius.circular(10),
+      child: InkWell(
+        onTap: () => onThemeChanged(value),
+        borderRadius: BorderRadius.circular(10),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 9),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Container(
+                width: 14,
+                height: 14,
+                decoration: BoxDecoration(
+                  color: swatch,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: context.space.surface, width: 1.5),
+                ),
+              ),
+              const SizedBox(width: 7),
+              Text(
+                label,
+                style: TextStyle(
+                  color: selected ? context.space.ink : context.space.inkMuted,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 
   Future<void> _confirmLogout(BuildContext context) async {
     final confirmed = await showDialog<bool>(
@@ -287,73 +507,5 @@ class SettingsScreen extends StatelessWidget {
       ),
     );
     if (confirmed == true) await onLogout();
-  }
-
-  Widget _card(BuildContext context, {required Widget child}) => Container(
-    padding: const EdgeInsets.all(18),
-    decoration: BoxDecoration(
-      color: context.space.surface,
-      borderRadius: BorderRadius.circular(24),
-      border: Border.all(color: context.space.border),
-    ),
-    child: child,
-  );
-
-  Widget _switchRow(
-    BuildContext context,
-    IconData icon,
-    String label,
-    bool value,
-    ValueChanged<bool> onChanged,
-  ) => Row(
-    children: [
-      Icon(icon),
-      const SizedBox(width: 12),
-      Expanded(
-        child: Text(label, style: const TextStyle(fontWeight: FontWeight.w600)),
-      ),
-      SpaceToggle(value: value, onChanged: onChanged),
-    ],
-  );
-
-  Widget _themeChoice(
-    BuildContext context,
-    String label,
-    SpaceThemeMode value,
-    Color swatch,
-  ) {
-    final selected = themeMode == value;
-    return InkWell(
-      onTap: () => onThemeChanged(value),
-      borderRadius: BorderRadius.circular(20),
-      child: Container(
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: context.space.surface,
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(
-            color: selected ? context.space.active : context.space.border,
-            width: selected ? 2 : 1,
-          ),
-        ),
-        child: Row(
-          children: [
-            Container(
-              width: 24,
-              height: 24,
-              decoration: BoxDecoration(color: swatch, shape: BoxShape.circle),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Text(
-                label,
-                style: const TextStyle(fontWeight: FontWeight.w600),
-              ),
-            ),
-            if (selected) const Icon(Icons.check_circle, size: 20),
-          ],
-        ),
-      ),
-    );
   }
 }

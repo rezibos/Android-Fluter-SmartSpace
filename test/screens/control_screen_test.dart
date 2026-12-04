@@ -107,9 +107,19 @@ void main() {
 
     expect(opened, isTrue);
   });
+
+  testWidgets('header greeting uses the current profile username', (
+    tester,
+  ) async {
+    await tester.pumpWidget(_app(profileName: 'rezi_batam'));
+
+    expect(find.textContaining('REZI_BATAM'), findsOneWidget);
+    expect(find.textContaining('WILLY'), findsNothing);
+  });
 }
 
 Widget _app({
+  String profileName = 'Willy',
   bool connected = true,
   bool hasUnreadNotification = false,
   ValueChanged<bool>? onAllLights,
@@ -118,6 +128,7 @@ Widget _app({
   theme: SpaceTheme.build(SpaceThemeMode.monochrome),
   home: Scaffold(
     body: ControlScreen(
+      profileName: profileName,
       rooms: const [
         RoomLight(
           id: 'tengah',

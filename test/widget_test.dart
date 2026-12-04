@@ -4,7 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:witdget/main.dart';
 import 'package:witdget/models/sensor_snapshot.dart';
+import 'package:witdget/models/energy_telemetry.dart';
 import 'package:witdget/services/esp32_service.dart';
+import 'package:witdget/services/energy_data_service.dart';
 import 'package:witdget/services/daily_energy_store.dart';
 import 'package:witdget/services/auth_service.dart';
 import 'package:witdget/services/host_store.dart';
@@ -71,6 +73,27 @@ class CountingSensorDataService extends MemorySensorDataService {
 }
 
 void main() {
+  EnergyTelemetryBundle energyBundle({double todayKwh = 1.25}) =>
+      EnergyTelemetryBundle(
+        latest: EnergyTelemetryLatest(
+          watts: 91.5,
+          todayKwh: todayKwh,
+          peakWatts: 120,
+          activeDeviceCount: 3,
+          date: DateTime.now(),
+          timestamp: DateTime.now(),
+        ),
+        daily: [
+          EnergyDailyTelemetry(
+            date: DateTime.now(),
+            kwh: todayKwh,
+            peakWatts: 120,
+            updatedAt: DateTime.now(),
+          ),
+        ],
+        hourly: List<double>.generate(24, (index) => index / 1000),
+      );
+
   test('login layout keeps the approved inset and bounded logo scale', () {
     final source = File('lib/screens/login_screen.dart').readAsStringSync();
 
@@ -176,4 +199,28 @@ void main() {
       expect(sensorDataService.latestFetchCount, 0);
     },
   );
+
+  testWidgets('Firebase energy replaces the local fallback on electricity', (
+    tester,
+  ) async {
+    final local = MemoryDailyEnergyStore();
+    await local.save(date: DateTime.now(), kwh: 9.9);
+    await tester.pumpWidget(
+      NekouseApp(
+        service: FakeEsp32Service(),
+        energyStore: local,
+        energyDataService: MemoryEnergyDataService(bundle: energyBundle()),
+        authService: MemoryAuthService(signedIn: true),
+        hostStore: MemoryHostStore('192.168.1.10'),
+        sensorDataService: CountingSensorDataService(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.bolt_outlined));
+    await tester.pumpAndSettle();
+
+    expect(find.text('1.25 kWh'), findsOneWidget);
+    expect(find.text('9.90 kWh'), findsNothing);
+    expect(find.text('Estimasi berdasarkan perangkat aktif'), findsNothing);
+  });
 }

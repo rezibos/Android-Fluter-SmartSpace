@@ -8,6 +8,7 @@
 #include <WiFiClientSecure.h>
 
 #include "OfflineTelemetryQueue.h"
+#include "EnergyAccumulator.h"
 
 struct ActuatorState {
   bool kamar;
@@ -32,6 +33,25 @@ class FirebaseTelemetry {
     const ActuatorState& state
   );
   void publishHistory(const TelemetryRecord& record);
+  void publishEnergyLatest(const EnergyAccumulator& energy);
+  void publishEnergyDaily(
+    const EnergySnapshot& snapshot,
+    bool pending = false
+  );
+  void publishEnergyHourly(
+    const EnergySnapshot& snapshot,
+    bool pending = false
+  );
+  void publishEnergyMinute(
+    const EnergySnapshot& snapshot,
+    bool pending = false
+  );
+  bool energyLatestInFlight() const { return energyLatestInFlight_; }
+  bool energyDailyInFlight() const { return energyDailyInFlight_; }
+  bool energyHourlyInFlight() const { return energyHourlyInFlight_; }
+  bool takePendingDaySuccess();
+  bool takePendingHourSuccess();
+  bool takePendingMinuteSuccess();
 
  private:
   static FirebaseTelemetry* instance_;
@@ -47,6 +67,16 @@ class FirebaseTelemetry {
   bool historyInFlight_ = false;
   bool replayInFlight_ = false;
   bool uidPrinted_ = false;
+  bool energyLatestInFlight_ = false;
+  bool energyDailyInFlight_ = false;
+  bool energyHourlyInFlight_ = false;
+  bool energyMinuteInFlight_ = false;
+  bool pendingDayInFlight_ = false;
+  bool pendingHourInFlight_ = false;
+  bool pendingMinuteInFlight_ = false;
+  bool pendingDaySucceeded_ = false;
+  bool pendingHourSucceeded_ = false;
+  bool pendingMinuteSucceeded_ = false;
   TelemetryRecord pendingHistory_{};
   TelemetryRecord pendingReplay_{};
 

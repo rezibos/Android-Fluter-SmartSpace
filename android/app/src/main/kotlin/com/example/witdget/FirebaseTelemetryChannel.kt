@@ -30,6 +30,32 @@ class FirebaseTelemetryChannel {
                         getHistory(fromMs, toMs, result)
                     }
                 }
+                "getEnergyLatest" -> getEnergyLatest(result)
+                "getEnergyDaily" -> {
+                    val from = call.argument<String>("from")
+                    val to = call.argument<String>("to")
+                    if (from == null || to == null || from > to) {
+                        result.error("INVALID_RANGE", "Invalid energy range", null)
+                    } else {
+                        getEnergyDaily(from, to, result)
+                    }
+                }
+                "getEnergyHourly" -> {
+                    val date = call.argument<String>("date")
+                    if (date == null) {
+                        result.error("INVALID_RANGE", "Energy date is required", null)
+                    } else {
+                        getEnergyHourly(date, result)
+                    }
+                }
+                "getEnergyMinute" -> {
+                    val dates = call.argument<List<String>>("dates")
+                    if (dates == null || dates.isEmpty() || dates.size > 2) {
+                        result.error("INVALID_RANGE", "One or two energy dates are required", null)
+                    } else {
+                        getEnergyMinute(dates.distinct(), result)
+                    }
+                }
                 else -> result.notImplemented()
             }
         }
@@ -60,6 +86,60 @@ class FirebaseTelemetryChannel {
             .get()
             .addOnSuccessListener { snapshot ->
                 result.success(snapshot.children.mapNotNull { it.platformValue() })
+            }
+            .addOnFailureListener { error -> sendDatabaseError(error, result) }
+    }
+
+    private fun getEnergyLatest(result: MethodChannel.Result) {
+        database.child("devices/hub-utama/energy/latest").get()
+            .addOnSuccessListener { snapshot ->
+                val value = snapshot.platformValue()
+                if (value == null) {
+                    result.error("NO_DATA", "Latest energy data is missing", null)
+                } else {
+                    result.success(value)
+                }
+            }
+            .addOnFailureListener { error -> sendDatabaseError(error, result) }
+    }
+
+    private fun getEnergyDaily(
+        from: String,
+        to: String,
+        result: MethodChannel.Result,
+    ) {
+        database.child("devices/hub-utama/energy/daily")
+            .orderByKey()
+            .startAt(from)
+            .endAt(to)
+            .get()
+            .addOnSuccessListener { snapshot ->
+                result.success(snapshot.platformValue() ?: emptyMap<String, Any>())
+            }
+            .addOnFailureListener { error -> sendDatabaseError(error, result) }
+    }
+
+    private fun getEnergyHourly(date: String, result: MethodChannel.Result) {
+        database.child("devices/hub-utama/energy/hourly").child(date).get()
+            .addOnSuccessListener { snapshot ->
+                result.success(snapshot.platformValue() ?: emptyMap<String, Any>())
+            }
+            .addOnFailureListener { error -> sendDatabaseError(error, result) }
+    }
+
+    private fun getEnergyMinute(
+        dates: List<String>,
+        result: MethodChannel.Result,
+    ) {
+        val root = database.child("devices/hub-utama/energy/minute")
+        val tasks = dates.map { date -> root.child(date).get() }
+        com.google.android.gms.tasks.Tasks.whenAllSuccess<DataSnapshot>(tasks)
+            .addOnSuccessListener { snapshots ->
+                result.success(
+                    dates.zip(snapshots).associate { (date, snapshot) ->
+                        date to (snapshot.platformValue() ?: emptyMap<String, Any>())
+                    },
+                )
             }
             .addOnFailureListener { error -> sendDatabaseError(error, result) }
     }

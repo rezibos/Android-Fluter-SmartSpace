@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
 
 import '../services/auth_service.dart';
+import '../services/app_settings_store.dart';
 import '../services/daily_energy_store.dart';
 import '../services/esp32_service.dart';
+import '../services/energy_data_service.dart';
 import '../services/host_store.dart';
+import '../services/profile_service.dart';
 import '../services/sensor_data_service.dart';
 import '../theme/space_theme.dart';
 import 'home_shell.dart';
@@ -16,6 +19,9 @@ class AuthGate extends StatefulWidget {
     required this.hostStore,
     required this.energyStore,
     required this.sensorDataService,
+    required this.energyDataService,
+    required this.profileService,
+    required this.appSettingsStore,
     required this.themeMode,
     required this.onThemeChanged,
     this.esp32Service,
@@ -25,6 +31,9 @@ class AuthGate extends StatefulWidget {
   final HostStore hostStore;
   final DailyEnergyStore energyStore;
   final SensorDataService sensorDataService;
+  final EnergyDataService energyDataService;
+  final ProfileService profileService;
+  final AppSettingsStore appSettingsStore;
   final Esp32Service? esp32Service;
   final SpaceThemeMode themeMode;
   final ValueChanged<SpaceThemeMode> onThemeChanged;
@@ -115,6 +124,9 @@ class _AuthGateState extends State<AuthGate> {
               disposeService: false,
               energyStore: widget.energyStore,
               sensorDataService: widget.sensorDataService,
+              energyDataService: widget.energyDataService,
+              profileService: widget.profileService,
+              appSettingsStore: widget.appSettingsStore,
               themeMode: widget.themeMode,
               onThemeChanged: widget.onThemeChanged,
               onLogout: _logout,

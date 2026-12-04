@@ -7,6 +7,51 @@ import 'package:witdget/services/daily_energy_store.dart';
 import 'package:witdget/theme/space_theme.dart';
 
 void main() {
+  testWidgets('does not present stale devices as active while disconnected', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: SpaceTheme.build(SpaceThemeMode.monochrome),
+        home: ElectricityScreen(
+          connected: false,
+          rooms: const [
+            RoomLight(
+              id: 'tengah',
+              name: 'Tengah',
+              icon: Icons.lightbulb_outline,
+              isOn: true,
+              brightness: 80,
+            ),
+          ],
+          relayOn: true,
+          energyUsage: const EnergyUsage(
+            currentWatts: 87.4,
+            dailyKwh: 1.25,
+            activeDeviceCount: 2,
+          ),
+          hourlyKwh: List<double>.filled(24, 0),
+          peakWatts: 87.4,
+          history: [DailyEnergyRecord(date: DateTime.now(), kwh: 1.25)],
+          onRefresh: () async {},
+        ),
+      ),
+    );
+
+    expect(find.text('0 perangkat'), findsOneWidget);
+    await tester.drag(
+      find.byKey(const PageStorageKey('electricity')),
+      const Offset(0, -900),
+    );
+    await tester.pump();
+
+    expect(find.text('0 perangkat aktif'), findsOneWidget);
+    expect(find.text('Tidak terhubung'), findsOneWidget);
+    expect(find.text('14.4 W'), findsNothing);
+    expect(find.text('65.0 W'), findsNothing);
+    expect(find.text('8.0 W'), findsNothing);
+  });
+
   testWidgets('shows real energy data without the illustrative hourly chart', (
     tester,
   ) async {
@@ -38,11 +83,18 @@ void main() {
     );
 
     expect(find.text('Konsumsi Listrik'), findsOneWidget);
-    expect(find.text('1.25 kWh'), findsOneWidget);
+    expect(find.text('1.25 kWh'), findsWidgets);
+    expect(find.text('5 Menit'), findsOneWidget);
     expect(find.text('Hari'), findsOneWidget);
     expect(find.text('Bulan'), findsOneWidget);
-    expect(find.text('Riwayat terbaru'), findsOneWidget);
-    expect(find.text('Rincian Perangkat'), findsOneWidget);
+    expect(find.text('RIWAYAT TERBARU'), findsOneWidget);
+    await tester.drag(
+      find.byKey(const PageStorageKey('electricity')),
+      const Offset(0, -500),
+    );
+    await tester.pump();
+    expect(find.text('RINCIAN PERANGKAT'), findsOneWidget);
+    expect(find.text('Estimasi berdasarkan perangkat aktif'), findsNothing);
   });
 
   testWidgets('custom calendar renders endpoints and connected range bands', (
@@ -198,10 +250,10 @@ void main() {
     );
 
     await tester.tapAt(
-      tester.getCenter(find.byKey(const ValueKey('energy-hourly-chart'))),
+      tester.getCenter(find.byKey(const ValueKey('energy-chart'))),
     );
     await tester.pump();
-    expect(find.byKey(const ValueKey('energy-hourly-tooltip')), findsOneWidget);
+    expect(find.byKey(const ValueKey('energy-chart-tooltip')), findsOneWidget);
 
     await tester.drag(
       find.byKey(const PageStorageKey('electricity')),
@@ -209,7 +261,52 @@ void main() {
     );
     await tester.pump();
 
-    expect(find.byKey(const ValueKey('energy-hourly-tooltip')), findsNothing);
+    expect(find.byKey(const ValueKey('energy-chart-tooltip')), findsNothing);
+  });
+
+  testWidgets('all five periods stay in one row and reset the tooltip', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(360, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: SpaceTheme.build(SpaceThemeMode.monochrome),
+        home: ElectricityScreen(
+          rooms: const [],
+          relayOn: false,
+          energyUsage: const EnergyUsage(
+            currentWatts: 8,
+            dailyKwh: .15,
+            activeDeviceCount: 1,
+          ),
+          hourlyKwh: List<double>.generate(24, (index) => index / 1000),
+          peakWatts: 8,
+          history: const [],
+          onRefresh: () async {},
+        ),
+      ),
+    );
+
+    final row = find.byKey(const ValueKey('energy-period-row'));
+    expect(row, findsOneWidget);
+    expect(
+      find.descendant(of: row, matching: find.byType(Expanded)),
+      findsNWidgets(5),
+    );
+    expect(tester.takeException(), isNull);
+
+    await tester.tapAt(
+      tester.getCenter(find.byKey(const ValueKey('energy-chart'))),
+    );
+    await tester.pump();
+    expect(find.byKey(const ValueKey('energy-chart-tooltip')), findsOneWidget);
+    await tester.tap(find.text('Bulan'));
+    await tester.pump();
+    expect(find.byKey(const ValueKey('energy-chart-tooltip')), findsNothing);
   });
 
   testWidgets('custom calendar keeps dates outside the visible month', (

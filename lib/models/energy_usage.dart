@@ -19,6 +19,17 @@ class EnergyUsage {
   double get currentKilowatts => currentWatts / 1000;
   double get estimatedCost => dailyKwh * tariffPerKwh;
 
+  static EnergyUsage forConnection({
+    required bool connected,
+    required EnergyUsage online,
+  }) => connected
+      ? online
+      : EnergyUsage(
+          currentWatts: 0,
+          dailyKwh: online.dailyKwh,
+          activeDeviceCount: 0,
+        );
+
   static EnergyUsage calculate({
     required List<RoomLight> rooms,
     required bool relayOn,

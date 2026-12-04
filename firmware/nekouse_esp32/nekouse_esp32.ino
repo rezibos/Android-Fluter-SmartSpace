@@ -5,7 +5,10 @@
 #include <Adafruit_GFX.h>
 #include <Adafruit_SSD1306.h>
 #include <LittleFS.h>
+#include <time.h>
 
+#include "EnergyAccumulator.h"
+#include "EnergyStateStore.h"
 #include "FirebaseTelemetry.h"
 #include "secrets.h"
 
@@ -88,6 +91,108 @@ OfflineTelemetryQueue telemetryQueue(
   "/telemetry.meta"
 );
 FirebaseTelemetry firebaseTelemetry(telemetryQueue);
+EnergyAccumulator energyAccumulator;
+EnergyStateStore energyStateStore(
+  LittleFS,
+  "/energy-state.bin",
+  "/energy-state.tmp"
+);
+EnergyPersistentState energyState{};
+unsigned long prevEnergyPublishMillis = 0;
+unsigned long prevEnergyCheckpointMillis = 0;
+const unsigned long ENERGY_PUBLISH_INTERVAL = 60000;
+const unsigned long ENERGY_CHECKPOINT_INTERVAL = 300000;
+
+EnergyInputs currentEnergyInputs() {
+  EnergyInputs inputs{};
+  inputs.kamar = stateKamar;
+  inputs.tengah = stateLampu3;
+  inputs.dapur = stateLampu4;
+  inputs.depan = stateLampu5;
+  inputs.art = stateArt;
+  inputs.relay = stateRelay;
+  inputs.tengahDuty = static_cast<uint8_t>(brightLampu3);
+  inputs.dapurDuty = static_cast<uint8_t>(brightLampu4);
+  inputs.depanDuty = static_cast<uint8_t>(brightLampu5);
+  inputs.artDuty = static_cast<uint8_t>(brightArt);
+  return inputs;
+}
+
+bool currentEnergyClock(int64_t timestampMs, EnergyClock& clock) {
+  const time_t seconds = static_cast<time_t>(timestampMs / 1000LL);
+  struct tm localTime{};
+  if (localtime_r(&seconds, &localTime) == nullptr) return false;
+  snprintf(
+    clock.date,
+    sizeof(clock.date),
+    "%04d-%02d-%02d",
+    localTime.tm_year + 1900,
+    localTime.tm_mon + 1,
+    localTime.tm_mday
+  );
+  clock.hour = static_cast<uint8_t>(localTime.tm_hour);
+  clock.minute = static_cast<uint8_t>(localTime.tm_min);
+  clock.second = static_cast<uint8_t>(localTime.tm_sec);
+  return true;
+}
+
+void captureEnergyState() {
+  strncpy(energyState.date, energyAccumulator.date(), 10);
+  energyState.date[10] = '\0';
+  energyState.hour = energyAccumulator.hour();
+  energyState.lastTimestampMs = energyAccumulator.updatedAtMs();
+  energyState.currentWatts = energyAccumulator.currentWatts();
+  energyState.todayKwh = energyAccumulator.todayKwh();
+  energyState.hourKwh = energyAccumulator.hourKwh();
+  energyState.peakWatts = energyAccumulator.peakWatts();
+  energyState.activeDeviceCount = energyAccumulator.activeDeviceCount();
+}
+
+void saveEnergyState() {
+  captureEnergyState();
+  if (!energyStateStore.save(energyState)) {
+    Serial.println("State energi gagal disimpan.");
+  }
+}
+
+void enqueueEnergyPending(uint8_t kind, const EnergySnapshot& snapshot) {
+  if (energyState.pendingCount == EnergyPersistentState::kPendingCapacity) {
+    uint8_t removeIndex = energyState.pendingCount;
+    for (uint8_t index = 0; index < energyState.pendingCount; index++) {
+      if (energyState.pending[index].kind == kEnergyPendingMinute) {
+        removeIndex = index;
+        break;
+      }
+    }
+    if (removeIndex == energyState.pendingCount) {
+      if (kind == kEnergyPendingMinute) {
+        Serial.println("Antrean energi penuh, sampel menit baru dilepas.");
+        return;
+      }
+      removeIndex = 0;
+    }
+    for (
+      uint8_t index = removeIndex + 1;
+      index < energyState.pendingCount;
+      index++
+    ) {
+      energyState.pending[index - 1] = energyState.pending[index];
+    }
+    energyState.pendingCount--;
+    Serial.println("Antrean energi penuh, sampel menit lama dilepas.");
+  }
+  EnergyPendingRecord& record = energyState.pending[energyState.pendingCount++];
+  record.kind = kind;
+  record.snapshot = snapshot;
+}
+
+void popEnergyPending() {
+  if (energyState.pendingCount == 0) return;
+  for (uint8_t index = 1; index < energyState.pendingCount; index++) {
+    energyState.pending[index - 1] = energyState.pending[index];
+  }
+  energyState.pendingCount--;
+}
 
 // ==========================================
 // 5. PENGATURAN WIFI RECONNECT
@@ -680,6 +785,18 @@ void setup() {
 
   if (!LittleFS.begin(true)) {
     Serial.println("LittleFS gagal, antrean offline tidak tersedia.");
+  } else if (energyStateStore.load(energyState)) {
+    energyAccumulator.restore(
+      energyState.date,
+      energyState.hour,
+      energyState.lastTimestampMs,
+      energyState.currentWatts,
+      energyState.todayKwh,
+      energyState.hourKwh,
+      energyState.peakWatts,
+      energyState.activeDeviceCount
+    );
+    Serial.println("State energi dipulihkan.");
   }
   firebaseTelemetry.begin();
 
@@ -768,7 +885,93 @@ void loop() {
   server.handleClient();
   firebaseTelemetry.loop();
 
+  const int64_t energyTimestampMs = firebaseTelemetry.nowMs();
+  EnergyClock energyClock{};
+  if (
+    energyTimestampMs > 0 &&
+    currentEnergyClock(energyTimestampMs, energyClock)
+  ) {
+    energyAccumulator.update(
+      energyTimestampMs,
+      energyClock,
+      currentEnergyInputs()
+    );
+
+    bool rolloverOccurred = false;
+    EnergySnapshot closedHour{};
+    if (energyAccumulator.takeClosedHour(closedHour)) {
+      enqueueEnergyPending(kEnergyPendingHourly, closedHour);
+      rolloverOccurred = true;
+    }
+    EnergySnapshot closedDay{};
+    if (energyAccumulator.takeClosedDay(closedDay)) {
+      enqueueEnergyPending(kEnergyPendingDaily, closedDay);
+      rolloverOccurred = true;
+    }
+    if (rolloverOccurred) {
+      saveEnergyState();
+    }
+  }
+
   unsigned long currentMillis = millis();
+
+  const bool pendingHourSucceeded =
+    firebaseTelemetry.takePendingHourSuccess();
+  const bool pendingDaySucceeded =
+    firebaseTelemetry.takePendingDaySuccess();
+  const bool pendingMinuteSucceeded =
+    firebaseTelemetry.takePendingMinuteSuccess();
+  if (
+    energyState.pendingCount > 0 &&
+    (
+      (energyState.pending[0].kind == kEnergyPendingHourly &&
+       pendingHourSucceeded) ||
+      (energyState.pending[0].kind == kEnergyPendingDaily &&
+       pendingDaySucceeded) ||
+      (energyState.pending[0].kind == kEnergyPendingMinute &&
+       pendingMinuteSucceeded)
+    )
+  ) {
+    popEnergyPending();
+    saveEnergyState();
+  }
+  if (energyState.pendingCount > 0) {
+    const EnergyPendingRecord& pending = energyState.pending[0];
+    if (pending.kind == kEnergyPendingHourly) {
+      firebaseTelemetry.publishEnergyHourly(pending.snapshot, true);
+    } else if (pending.kind == kEnergyPendingDaily) {
+      firebaseTelemetry.publishEnergyDaily(pending.snapshot, true);
+    } else if (pending.kind == kEnergyPendingMinute) {
+      firebaseTelemetry.publishEnergyMinute(pending.snapshot, true);
+    }
+  }
+  if (
+    energyAccumulator.updatedAtMs() > 0 &&
+    currentMillis - prevEnergyPublishMillis >= ENERGY_PUBLISH_INTERVAL
+  ) {
+    prevEnergyPublishMillis = currentMillis;
+    firebaseTelemetry.publishEnergyLatest(energyAccumulator);
+    if (energyState.pendingCount == 0) {
+      firebaseTelemetry.publishEnergyDaily(
+        energyAccumulator.dailySnapshot()
+      );
+      firebaseTelemetry.publishEnergyHourly(
+        energyAccumulator.hourlySnapshot()
+      );
+    }
+    enqueueEnergyPending(
+      kEnergyPendingMinute,
+      energyAccumulator.minuteSnapshot()
+    );
+    saveEnergyState();
+  }
+  if (
+    energyAccumulator.updatedAtMs() > 0 &&
+    currentMillis - prevEnergyCheckpointMillis >= ENERGY_CHECKPOINT_INTERVAL
+  ) {
+    prevEnergyCheckpointMillis = currentMillis;
+    saveEnergyState();
+  }
 
   if (
     currentMillis - prevSensorMillis >=

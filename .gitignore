@@ -49,3 +49,10 @@ app.*.map.json
 
 # Local ESP32 credentials
 /firmware/nekouse_esp32/secrets.h
+
+# Local Arduino build artifacts
+/firmware/nekouse_esp32/energy_self_test/build/
+
+# Local AI planning and mockup artifacts
+/.superpowers/
+/docs/superpowers/

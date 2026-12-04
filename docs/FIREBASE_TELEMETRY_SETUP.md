@@ -71,6 +71,38 @@ Setelah firmware diunggah, pastikan:
 - `devices/hub-utama/history` mendapat satu child sekitar setiap 60 detik.
 - Data berisi nilai sensor dan tidak memuat kredensial.
 
+## Verify energy estimates
+
+ESP32 menyimpan estimasi energi berdasarkan status lampu, brightness PWM,
+pompa, dan beban standby. Data ini bukan pembacaan meter PLN.
+
+- `devices/hub-utama/energy/latest`: watt sekarang, total kWh hari ini,
+  puncak watt, jumlah perangkat aktif, tanggal WIB, dan timestamp.
+- `devices/hub-utama/energy/daily/YYYY-MM-DD`: ringkasan per hari.
+- `devices/hub-utama/energy/hourly/YYYY-MM-DD/HH`: ringkasan per jam.
+- `devices/hub-utama/energy/minute/YYYY-MM-DD/HHmm`: total kumulatif dan daya setiap menit untuk grafik 5 menit.
+
+ESP32 memperbarui key tetap dengan `set`, sehingga pembaruan tidak membuat
+record duplikat. State berjalan dan record rollover yang belum terkirim disimpan
+di LittleFS. Antrean persisten memuat maksimal 96 record; ketika penuh, sampel
+menit lama dilepas lebih dahulu agar ringkasan jam dan hari tetap terlindungi.
+Setelah aturan berubah, deploy ulang:
+
+```bash
+cd firebase
+firebase deploy --only database
+```
+
+## Verify user profiles
+
+Profil aplikasi disimpan per akun pada
+`users/{firebaseAuthUid}/profile`. Pengguna login hanya dapat membaca dan
+menulis profil dengan UID miliknya sendiri. Setelah menyimpan dari popup
+Profil, periksa node tersebut berisi `username`, `phone`, dan `updatedAt`.
+
+Deploy `firebase/database.rules.json` sebelum mencoba penyimpanan profil;
+rules lama akan menolak node `users`.
+
 ## Rotate a Compromised Credential
 
 Ubah password pada router/Firebase terlebih dahulu, kemudian perbarui `secrets.h` lokal dan flash ulang ESP32. Jangan menggunakan kembali password yang pernah tertanam dalam source code.

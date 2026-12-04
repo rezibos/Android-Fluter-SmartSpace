@@ -32,6 +32,20 @@ void main() {
     expect(usage.estimatedCost, closeTo(1805.875, .001));
   });
 
+  test('connection loss suppresses stale live watts and active devices', () {
+    const stale = EnergyUsage(
+      currentWatts: 91.5,
+      dailyKwh: 1.25,
+      activeDeviceCount: 3,
+    );
+
+    final offline = EnergyUsage.forConnection(connected: false, online: stale);
+
+    expect(offline.currentWatts, 0);
+    expect(offline.activeDeviceCount, 0);
+    expect(offline.dailyKwh, 1.25);
+  });
+
   test('accumulates kWh from elapsed time', () {
     expect(
       EnergyUsage.accumulate(

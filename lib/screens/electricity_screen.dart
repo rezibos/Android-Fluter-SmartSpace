@@ -2,12 +2,15 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../models/energy_chart_series.dart';
+import '../models/energy_telemetry.dart';
 import '../models/energy_usage.dart';
 import '../models/room_light.dart';
 import '../services/daily_energy_store.dart';
 import '../theme/space_theme.dart';
 
 enum EnergyPeriod {
+  fiveMinutes('5 Menit'),
   day('Hari'),
   month('Bulan'),
   year('Tahun'),
@@ -27,6 +30,9 @@ class ElectricityScreen extends StatefulWidget {
     required this.peakWatts,
     required this.history,
     required this.onRefresh,
+    this.connected = true,
+    this.minuteSamples = const [],
+    this.onLoadCustom,
   });
 
   final List<RoomLight> rooms;
@@ -36,6 +42,10 @@ class ElectricityScreen extends StatefulWidget {
   final double peakWatts;
   final List<DailyEnergyRecord> history;
   final Future<void> Function() onRefresh;
+  final bool connected;
+  final List<EnergyMinuteTelemetry> minuteSamples;
+  final Future<List<DailyEnergyRecord>> Function(DateTimeRange range)?
+  onLoadCustom;
 
   @override
   State<ElectricityScreen> createState() => _ElectricityScreenState();
@@ -46,6 +56,7 @@ class _ElectricityScreenState extends State<ElectricityScreen> {
   DateTimeRange? _customRange;
   int _weekOffset = 0;
   int _chartDismissalToken = 0;
+  List<DailyEnergyRecord>? _customRecords;
 
   DateTime get _today {
     final now = DateTime.now();
@@ -54,14 +65,28 @@ class _ElectricityScreenState extends State<ElectricityScreen> {
 
   Future<void> _selectPeriod(EnergyPeriod period) async {
     if (period != EnergyPeriod.custom) {
-      setState(() => _period = period);
+      setState(() {
+        _period = period;
+        _chartDismissalToken++;
+      });
       return;
     }
     final range = await _showCustomRangeSheet();
     if (range != null && mounted) {
+      List<DailyEnergyRecord>? loaded;
+      if (widget.onLoadCustom != null) {
+        try {
+          loaded = await widget.onLoadCustom!(range);
+        } catch (_) {
+          return;
+        }
+      }
+      if (!mounted) return;
       setState(() {
         _period = period;
         _customRange = range;
+        _customRecords = loaded;
+        _chartDismissalToken++;
       });
     }
   }
@@ -161,35 +186,37 @@ class _ElectricityScreenState extends State<ElectricityScreen> {
     );
   }
 
-  DateTimeRange get _activeRange {
-    final today = _today;
-    return switch (_period) {
-      EnergyPeriod.day => DateTimeRange(start: today, end: today),
-      EnergyPeriod.month => DateTimeRange(
-        start: DateTime(today.year, today.month),
-        end: today,
-      ),
-      EnergyPeriod.year => DateTimeRange(
-        start: DateTime(today.year),
-        end: today,
-      ),
-      EnergyPeriod.custom =>
-        _customRange ?? DateTimeRange(start: today, end: today),
-    };
+  List<EnergyDailyTelemetry> get _dailyTelemetry {
+    final records = _period == EnergyPeriod.custom && _customRecords != null
+        ? _customRecords!
+        : widget.history;
+    return records
+        .map(
+          (record) => EnergyDailyTelemetry(
+            date: record.date,
+            kwh: record.kwh,
+            peakWatts: 0,
+            updatedAt: record.date,
+          ),
+        )
+        .toList(growable: false);
   }
 
-  double get _selectedKwh {
-    final range = _activeRange;
-    return widget.history
-        .where((record) {
-          final day = DateTime(
-            record.date.year,
-            record.date.month,
-            record.date.day,
-          );
-          return !day.isBefore(range.start) && !day.isAfter(range.end);
-        })
-        .fold(0, (sum, record) => sum + record.kwh);
+  EnergyChartSeries get _chartSeries {
+    final now = DateTime.now();
+    return switch (_period) {
+      EnergyPeriod.fiveMinutes => EnergyChartSeries.fiveMinutes(
+        widget.minuteSamples,
+        now,
+      ),
+      EnergyPeriod.day => EnergyChartSeries.day(widget.hourlyKwh),
+      EnergyPeriod.month => EnergyChartSeries.month(_dailyTelemetry, now),
+      EnergyPeriod.year => EnergyChartSeries.year(_dailyTelemetry, now.year),
+      EnergyPeriod.custom => EnergyChartSeries.custom(
+        _dailyTelemetry,
+        _customRange ?? DateTimeRange(start: _today, end: _today),
+      ),
+    };
   }
 
   List<DailyEnergyRecord> get _weekRecords {
@@ -210,16 +237,34 @@ class _ElectricityScreenState extends State<ElectricityScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final lightWatts = widget.rooms.fold<double>(
-      0,
-      (sum, room) =>
-          sum +
-          (room.isOn ? EnergyUsage.lampMaxWatts * room.brightness / 100 : 0),
-    );
-    final pumpWatts = widget.relayOn ? EnergyUsage.pumpWatts : 0.0;
-    final selectedKwh = _period == EnergyPeriod.day
-        ? widget.energyUsage.dailyKwh
-        : _selectedKwh;
+    final displayUsage = widget.connected
+        ? widget.energyUsage
+        : EnergyUsage(
+            currentWatts: 0,
+            dailyKwh: widget.energyUsage.dailyKwh,
+            activeDeviceCount: 0,
+          );
+    final activeLampCount = widget.connected
+        ? widget.rooms.where((room) => room.isOn).length
+        : 0;
+    final lightWatts = widget.connected
+        ? widget.rooms.fold<double>(
+            0,
+            (sum, room) =>
+                sum +
+                (room.isOn
+                    ? EnergyUsage.lampMaxWatts * room.brightness / 100
+                    : 0),
+          )
+        : 0.0;
+    final pumpActive = widget.connected && widget.relayOn;
+    final pumpWatts = pumpActive ? EnergyUsage.pumpWatts : 0.0;
+    final chartSeries = _chartSeries;
+    final selectedKwh =
+        _period == EnergyPeriod.day &&
+            !widget.hourlyKwh.any((value) => value > 0)
+        ? displayUsage.dailyKwh
+        : chartSeries.totalKwh;
 
     return SafeArea(
       bottom: false,
@@ -252,15 +297,21 @@ class _ElectricityScreenState extends State<ElectricityScreen> {
                 style: TextStyle(fontSize: 29, fontWeight: FontWeight.w800),
               ),
               const SizedBox(height: 20),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
+              Row(
+                key: const ValueKey('energy-period-row'),
                 children: EnergyPeriod.values
                     .map(
-                      (period) => _PeriodBubble(
-                        label: period.label,
-                        selected: period == _period,
-                        onTap: () => _selectPeriod(period),
+                      (period) => Expanded(
+                        child: Padding(
+                          padding: EdgeInsets.only(
+                            right: period == EnergyPeriod.custom ? 0 : 4,
+                          ),
+                          child: _PeriodBubble(
+                            label: period.label,
+                            selected: period == _period,
+                            onTap: () => _selectPeriod(period),
+                          ),
+                        ),
                       ),
                     )
                     .toList(),
@@ -268,15 +319,24 @@ class _ElectricityScreenState extends State<ElectricityScreen> {
               const SizedBox(height: 18),
               _EnergyOverview(
                 kwh: selectedKwh,
-                usage: widget.energyUsage,
-                hourlyKwh: widget.hourlyKwh,
+                usage: displayUsage,
+                hubOnline: widget.connected,
+                series: chartSeries,
                 peakWatts: widget.peakWatts,
                 dismissalToken: _chartDismissalToken,
               ),
               const SizedBox(height: 30),
-              const Text(
-                'Riwayat terbaru',
-                style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 6),
+                child: Text(
+                  'RIWAYAT TERBARU',
+                  style: TextStyle(
+                    color: context.space.inkMuted,
+                    fontSize: 10,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 1.1,
+                  ),
+                ),
               ),
               const SizedBox(height: 12),
               _WeeklyHistory(
@@ -287,9 +347,17 @@ class _ElectricityScreenState extends State<ElectricityScreen> {
                     : null,
               ),
               const SizedBox(height: 30),
-              const Text(
-                'Rincian Perangkat',
-                style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 6),
+                child: Text(
+                  'RINCIAN PERANGKAT',
+                  style: TextStyle(
+                    color: context.space.inkMuted,
+                    fontSize: 10,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 1.1,
+                  ),
+                ),
               ),
               const SizedBox(height: 12),
               Container(
@@ -307,23 +375,24 @@ class _ElectricityScreenState extends State<ElectricityScreen> {
                     _DeviceRow(
                       icon: Icons.light_outlined,
                       label: 'Lampu Smart Space',
-                      detail:
-                          '${widget.rooms.where((room) => room.isOn).length} perangkat aktif',
+                      detail: '$activeLampCount perangkat aktif',
                       watts: lightWatts,
                     ),
                     Divider(height: 1, color: context.space.border),
                     _DeviceRow(
                       icon: Icons.water_drop_outlined,
                       label: 'Pompa Air Tandon',
-                      detail: widget.relayOn ? 'Aktif' : 'Nonaktif',
+                      detail: pumpActive ? 'Aktif' : 'Nonaktif',
                       watts: pumpWatts,
                     ),
                     Divider(height: 1, color: context.space.border),
-                    const _DeviceRow(
+                    _DeviceRow(
                       icon: Icons.hub_outlined,
                       label: 'Smart Hub',
-                      detail: 'Sensor dan sistem',
-                      watts: EnergyUsage.standbyWatts,
+                      detail: widget.connected
+                          ? 'Sensor dan sistem'
+                          : 'Tidak terhubung',
+                      watts: widget.connected ? EnergyUsage.standbyWatts : 0,
                     ),
                   ],
                 ),
@@ -563,24 +632,30 @@ class _PeriodBubble extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) => InkWell(
-    onTap: onTap,
+  Widget build(BuildContext context) => Material(
+    color: Colors.transparent,
     borderRadius: BorderRadius.circular(99),
-    child: Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-      decoration: BoxDecoration(
-        color: selected ? context.space.active : Colors.transparent,
-        borderRadius: BorderRadius.circular(99),
-        border: Border.all(
-          color: selected ? context.space.active : context.space.border,
+    child: InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(99),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 10),
+        decoration: BoxDecoration(
+          color: selected ? context.space.active : Colors.transparent,
+          borderRadius: BorderRadius.circular(99),
+          border: Border.all(
+            color: selected ? context.space.active : context.space.border,
+          ),
         ),
-      ),
-      child: Text(
-        label,
-        style: TextStyle(
-          color: selected ? context.space.onActive : context.space.ink,
-          fontSize: 12,
-          fontWeight: FontWeight.w800,
+        child: Text(
+          label,
+          textAlign: TextAlign.center,
+          maxLines: 1,
+          style: TextStyle(
+            color: selected ? context.space.onActive : context.space.ink,
+            fontSize: 12,
+            fontWeight: FontWeight.w800,
+          ),
         ),
       ),
     ),
@@ -591,28 +666,30 @@ class _EnergyOverview extends StatefulWidget {
   const _EnergyOverview({
     required this.kwh,
     required this.usage,
-    required this.hourlyKwh,
+    required this.series,
     required this.peakWatts,
     required this.dismissalToken,
+    required this.hubOnline,
   });
   final double kwh;
   final EnergyUsage usage;
-  final List<double> hourlyKwh;
+  final EnergyChartSeries series;
   final double peakWatts;
   final int dismissalToken;
+  final bool hubOnline;
 
   @override
   State<_EnergyOverview> createState() => _EnergyOverviewState();
 }
 
 class _EnergyOverviewState extends State<_EnergyOverview> {
-  int? _selectedHour;
+  int? _selectedPoint;
 
   @override
   void didUpdateWidget(covariant _EnergyOverview oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.dismissalToken != oldWidget.dismissalToken) {
-      _selectedHour = null;
+      _selectedPoint = null;
     }
   }
 
@@ -693,14 +770,14 @@ class _EnergyOverviewState extends State<_EnergyOverview> {
           height: 165,
           child: LayoutBuilder(
             builder: (context, constraints) => GestureDetector(
-              key: const ValueKey('energy-hourly-chart'),
+              key: const ValueKey('energy-chart'),
               behavior: HitTestBehavior.opaque,
               onTapUp: (details) {
-                if (widget.hourlyKwh.isEmpty) return;
+                if (widget.series.points.isEmpty) return;
                 final ratio = (details.localPosition.dx / constraints.maxWidth)
                     .clamp(0.0, 1.0);
                 setState(() {
-                  _selectedHour = (ratio * (widget.hourlyKwh.length - 1))
+                  _selectedPoint = (ratio * (widget.series.points.length - 1))
                       .round();
                 });
               },
@@ -709,20 +786,20 @@ class _EnergyOverviewState extends State<_EnergyOverview> {
                   Positioned.fill(
                     child: CustomPaint(
                       painter: EnergyLinePainter(
-                        hourlyKwh: widget.hourlyKwh,
+                        points: widget.series.points,
                         active: context.space.active,
                         muted: context.space.muted,
                         grid: context.space.border,
                         labelColor: context.space.inkMuted,
-                        selectedIndex: _selectedHour,
+                        selectedIndex: _selectedPoint,
                       ),
                     ),
                   ),
-                  if (_selectedHour case final hour?)
+                  if (_selectedPoint case final index?)
                     Align(
                       alignment: Alignment.topCenter,
                       child: Container(
-                        key: const ValueKey('energy-hourly-tooltip'),
+                        key: const ValueKey('energy-chart-tooltip'),
                         padding: const EdgeInsets.symmetric(
                           horizontal: 10,
                           vertical: 6,
@@ -732,8 +809,7 @@ class _EnergyOverviewState extends State<_EnergyOverview> {
                           borderRadius: BorderRadius.circular(8),
                         ),
                         child: Text(
-                          '${hour.toString().padLeft(2, '0')}.00  ·  '
-                          '${widget.hourlyKwh[hour].toStringAsFixed(4)} kWh',
+                          widget.series.points[index].tooltip,
                           style: const TextStyle(
                             color: Colors.white,
                             fontSize: 10,
@@ -760,7 +836,9 @@ class _EnergyOverviewState extends State<_EnergyOverview> {
             ),
             _CenteredFact(
               label: 'AKTIF',
-              value: widget.usage.activeDeviceCount == 0
+              value: !widget.hubOnline
+                  ? '0 perangkat'
+                  : widget.usage.activeDeviceCount == 0
                   ? 'Hub'
                   : '${widget.usage.activeDeviceCount + 1} perangkat',
             ),
@@ -1034,14 +1112,14 @@ class _DeviceRow extends StatelessWidget {
 
 class EnergyLinePainter extends CustomPainter {
   const EnergyLinePainter({
-    required this.hourlyKwh,
+    required this.points,
     required this.active,
     required this.muted,
     required this.grid,
     required this.labelColor,
     this.selectedIndex,
   });
-  final List<double> hourlyKwh;
+  final List<EnergyChartPoint> points;
   final Color active;
   final Color muted;
   final Color grid;
@@ -1060,17 +1138,19 @@ class EnergyLinePainter extends CustomPainter {
         Paint()..color = grid.withValues(alpha: .55),
       );
     }
-    final values = hourlyKwh.isEmpty ? const <double>[0] : hourlyKwh;
+    final values = points.isEmpty
+        ? const <double>[0]
+        : points.map((point) => point.value).toList(growable: false);
     final maximum = math.max(0.000001, values.fold<double>(0, math.max));
     final line = Path();
     final fill = Path();
-    final points = <Offset>[];
+    final chartOffsets = <Offset>[];
     for (var index = 0; index < values.length; index++) {
       final x = values.length == 1
           ? 0.0
           : size.width * index / (values.length - 1);
       final y = chartHeight - (values[index] / maximum * (chartHeight - 12));
-      points.add(Offset(x, y));
+      chartOffsets.add(Offset(x, y));
       if (index == 0) {
         line.moveTo(x, y);
         fill.moveTo(x, chartHeight);
@@ -1092,27 +1172,30 @@ class EnergyLinePainter extends CustomPainter {
         ..strokeCap = StrokeCap.round
         ..strokeJoin = StrokeJoin.round,
     );
-    for (var index = 0; index < points.length; index++) {
+    for (var index = 0; index < chartOffsets.length; index++) {
       if (values[index] <= 0) continue;
       final selected = index == selectedIndex;
       canvas.drawCircle(
-        points[index],
+        chartOffsets[index],
         selected ? 7 : 5,
         Paint()..color = active,
       );
       canvas.drawCircle(
-        points[index],
+        chartOffsets[index],
         selected ? 3.5 : 2.5,
         Paint()..color = Colors.white,
       );
     }
-    final labels = <(double, String)>[
-      (0, '00'),
-      (.25, '06'),
-      (.5, '12'),
-      (.75, '18'),
-      (1, '24'),
-    ];
+    final labels = <(double, String)>[];
+    final source = points.isEmpty
+        ? const [EnergyChartPoint(value: 0, label: '-', tooltip: '-')]
+        : points;
+    final labelCount = math.min(5, source.length);
+    for (var index = 0; index < labelCount; index++) {
+      final ratio = labelCount == 1 ? 0.0 : index / (labelCount - 1);
+      final pointIndex = (ratio * (source.length - 1)).round();
+      labels.add((ratio, source[pointIndex].label));
+    }
     for (final entry in labels) {
       final painter = TextPainter(
         text: TextSpan(
@@ -1130,7 +1213,7 @@ class EnergyLinePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant EnergyLinePainter oldDelegate) =>
-      hourlyKwh != oldDelegate.hourlyKwh ||
+      points != oldDelegate.points ||
       active != oldDelegate.active ||
       muted != oldDelegate.muted ||
       grid != oldDelegate.grid ||

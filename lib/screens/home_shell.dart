@@ -3,11 +3,17 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../models/app_notification.dart';
 import '../models/energy_usage.dart';
+import '../models/energy_telemetry.dart';
 import '../models/room_light.dart';
 import '../models/sensor_snapshot.dart';
+import '../models/user_profile.dart';
 import '../services/daily_energy_store.dart';
+import '../services/app_settings_store.dart';
 import '../services/esp32_service.dart';
+import '../services/energy_data_service.dart';
+import '../services/profile_service.dart';
 import '../services/sensor_data_service.dart';
 import '../theme/space_theme.dart';
 import 'control_screen.dart';
@@ -23,6 +29,9 @@ class HomeShell extends StatefulWidget {
     required this.service,
     required this.energyStore,
     required this.sensorDataService,
+    required this.energyDataService,
+    required this.profileService,
+    required this.appSettingsStore,
     required this.themeMode,
     required this.onThemeChanged,
     required this.onLogout,
@@ -32,6 +41,9 @@ class HomeShell extends StatefulWidget {
   final Esp32Service service;
   final DailyEnergyStore energyStore;
   final SensorDataService sensorDataService;
+  final EnergyDataService energyDataService;
+  final ProfileService profileService;
+  final AppSettingsStore appSettingsStore;
   final bool disposeService;
   final SpaceThemeMode themeMode;
   final ValueChanged<SpaceThemeMode> onThemeChanged;
@@ -51,17 +63,26 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   bool _notificationsEnabled = true;
   bool _hasUnreadNotification = false;
   bool _pollInFlight = false;
-  String? _lastNotificationKey;
+  bool _energyLoadInFlight = false;
+  Set<AppNotificationType> _activeNotificationTypes = const {};
+  int _nextNotificationId = 0;
   DateTime? _lastUpdated;
   DateTime? _energyUpdatedAt;
   double _dailyKwh = 0;
   final List<double> _hourlyKwh = List<double>.filled(24, 0);
   double _peakWattsToday = EnergyUsage.standbyWatts;
   List<DailyEnergyRecord> _energyHistory = [];
+  List<EnergyMinuteTelemetry> _minuteEnergy = [];
   SensorSnapshot? _snapshot;
+  UserProfile? _profile;
   Timer? _timer;
-  final ValueNotifier<SensorSnapshot?> _liveSnapshot = ValueNotifier(null);
-  final ValueNotifier<bool> _liveConnected = ValueNotifier(false);
+  Timer? _energyTimer;
+  bool _firebaseEnergyAvailable = false;
+  double? _firebaseCurrentWatts;
+  int? _firebaseActiveDeviceCount;
+  final ValueNotifier<List<AppNotification>> _notifications = ValueNotifier(
+    const [],
+  );
   late List<RoomLight> _rooms = const [
     RoomLight(
       id: 'tengah',
@@ -105,15 +126,21 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _initialize();
+    unawaited(_loadAppSettings());
+    unawaited(_loadProfile());
     _timer = Timer.periodic(const Duration(seconds: 2), (_) => _poll());
+    _energyTimer = Timer.periodic(
+      const Duration(minutes: 1),
+      (_) => _loadFirebaseEnergy(),
+    );
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _timer?.cancel();
-    _liveSnapshot.dispose();
-    _liveConnected.dispose();
+    _energyTimer?.cancel();
+    _notifications.dispose();
     if (widget.disposeService) widget.service.dispose();
     super.dispose();
   }
@@ -123,7 +150,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     try {
       final record = await widget.energyStore.load(now);
       final history = await widget.energyStore.loadRange(
-        now.subtract(const Duration(days: 366)),
+        now.subtract(const Duration(days: 365)),
         now,
       );
       if (mounted) {
@@ -137,6 +164,137 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     }
     _energyUpdatedAt = DateTime.now();
     await _poll();
+    await _loadFirebaseEnergy();
+  }
+
+  Future<void> _loadProfile() async {
+    try {
+      final profile = await widget.profileService.load();
+      if (mounted) setState(() => _profile = profile);
+    } on ProfileException {
+      // Profil tetap dapat dimuat ulang saat pengguna membuka popup.
+    }
+  }
+
+  Future<void> _loadAppSettings() async {
+    try {
+      final settings = await widget.appSettingsStore.load();
+      if (!mounted) return;
+      setState(() {
+        _gasThreshold = settings.gasThreshold;
+        _buzzerEnabled = settings.buzzerEnabled;
+        _notificationsEnabled = settings.notificationsEnabled;
+      });
+    } catch (_) {
+      // Nilai default tetap dipakai jika penyimpanan tidak dapat dibaca.
+    }
+  }
+
+  Future<void> _openProfile() async {
+    final saved = await showModalBottomSheet<UserProfile>(
+      context: context,
+      useSafeArea: true,
+      isScrollControlled: true,
+      showDragHandle: true,
+      backgroundColor: context.space.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      ),
+      builder: (sheetContext) => FractionallySizedBox(
+        heightFactor: .88,
+        child: ProfileSheet(
+          profileService: widget.profileService,
+          onLogout: widget.onLogout,
+        ),
+      ),
+    );
+    if (saved != null && mounted) {
+      setState(() => _profile = saved);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Profil berhasil disimpan.')),
+      );
+    }
+  }
+
+  Future<void> _loadFirebaseEnergy() async {
+    if (_energyLoadInFlight) return;
+    _energyLoadInFlight = true;
+    final now = DateTime.now();
+    try {
+      final bundle = await widget.energyDataService.fetch(
+        now.subtract(const Duration(days: 365)),
+        now,
+        now,
+      );
+      var minuteEnergy = _minuteEnergy;
+      try {
+        minuteEnergy = await widget.energyDataService.fetchMinute([
+          now.subtract(const Duration(days: 1)),
+          now,
+        ]);
+      } catch (_) {
+        // Latest/hourly/daily tetap berguna saat arsip menit belum tersedia.
+      }
+      if (!mounted) return;
+      final latestAge = now.difference(bundle.latest.timestamp);
+      final latestIsFresh =
+          _isSameDate(bundle.latest.date, now) &&
+          latestAge >= Duration.zero &&
+          latestAge <= const Duration(minutes: 3);
+      if (!latestIsFresh) {
+        setState(() => _firebaseEnergyAvailable = false);
+        return;
+      }
+      final mergedByDate = <String, DailyEnergyRecord>{
+        for (final record in _energyHistory)
+          DailyEnergyStore.dateKey(record.date): record,
+        for (final record in bundle.daily)
+          DailyEnergyStore.dateKey(record.date): DailyEnergyRecord(
+            date: record.date,
+            kwh: record.kwh,
+          ),
+      };
+      mergedByDate[DailyEnergyStore.dateKey(now)] = DailyEnergyRecord(
+        date: now,
+        kwh: bundle.latest.todayKwh,
+      );
+      final history = mergedByDate.values.toList()
+        ..sort((first, second) => first.date.compareTo(second.date));
+      setState(() {
+        _firebaseEnergyAvailable = true;
+        _firebaseCurrentWatts = bundle.latest.watts;
+        _firebaseActiveDeviceCount = bundle.latest.activeDeviceCount;
+        _dailyKwh = bundle.latest.todayKwh;
+        _peakWattsToday = bundle.latest.peakWatts;
+        _hourlyKwh.setAll(0, bundle.hourly);
+        _energyHistory = history;
+        _minuteEnergy = minuteEnergy;
+      });
+      unawaited(
+        widget.energyStore
+            .save(date: now, kwh: bundle.latest.todayKwh)
+            .catchError((Object _) {}),
+      );
+    } catch (_) {
+      if (mounted) setState(() => _firebaseEnergyAvailable = false);
+    } finally {
+      _energyLoadInFlight = false;
+    }
+  }
+
+  Future<void> _refreshEnergy() async {
+    await _poll();
+    await _loadFirebaseEnergy();
+  }
+
+  Future<List<DailyEnergyRecord>> _loadCustomEnergy(DateTimeRange range) async {
+    final records = await widget.energyDataService.fetchDaily(
+      range.start,
+      range.end,
+    );
+    return records
+        .map((record) => DailyEnergyRecord(date: record.date, kwh: record.kwh))
+        .toList(growable: false);
   }
 
   @override
@@ -163,6 +321,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     final previous = _energyUpdatedAt;
     _energyUpdatedAt = now;
     if (previous == null) return;
+    if (_firebaseEnergyAvailable) return;
 
     final sameDate = _isSameDate(previous, now);
     final watts = EnergyUsage.calculate(
@@ -210,9 +369,10 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
       if (!mounted) return;
       final recordedAt = DateTime.now();
       setState(() {
-        _recordNotification(
-          data.isGasDanger(_gasThreshold) ? 'gas-danger' : null,
-        );
+        _syncNotifications({
+          if (data.isGasDanger(_gasThreshold)) AppNotificationType.gas,
+          if (data.isRaining) AppNotificationType.rain,
+        }, recordedAt);
         _snapshot = data;
         _connected = true;
         _relayOn = data.relayOn;
@@ -224,15 +384,12 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
             )
             .toList();
       });
-      _liveSnapshot.value = data;
-      _liveConnected.value = true;
     } catch (_) {
       if (mounted) {
         setState(() {
-          _recordNotification('hub-offline');
+          _syncNotifications({AppNotificationType.hubOffline}, DateTime.now());
           _connected = false;
         });
-        _liveConnected.value = false;
       }
     } finally {
       _pollInFlight = false;
@@ -272,16 +429,18 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     }
   }
 
-  Future<void> _toggleRelay(bool value) async {
+  Future<bool> _toggleRelay(bool value) async {
     _accrueEnergy(DateTime.now());
     final previous = _relayOn;
     setState(() => _relayOn = value);
     try {
       await widget.service.setRelay(value);
+      return true;
     } catch (_) {
-      if (!mounted) return;
+      if (!mounted) return false;
       setState(() => _relayOn = previous);
       _showFailure();
+      return false;
     }
   }
 
@@ -303,22 +462,51 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     const SnackBar(content: Text('Gagal mengirim perintah. Coba lagi.')),
   );
 
-  void _recordNotification(String? key) {
-    if (_notificationsEnabled && key != null && key != _lastNotificationKey) {
-      _hasUnreadNotification = true;
+  void _syncNotifications(
+    Set<AppNotificationType> activeTypes,
+    DateTime recordedAt,
+  ) {
+    final newTypes = activeTypes.difference(_activeNotificationTypes);
+    _activeNotificationTypes = activeTypes;
+    if (!_notificationsEnabled || newTypes.isEmpty) return;
+    final additions = newTypes
+        .map(
+          (type) => AppNotification(
+            id:
+                '${type.name}-${recordedAt.microsecondsSinceEpoch}-'
+                '${_nextNotificationId++}',
+            type: type,
+            createdAt: recordedAt,
+          ),
+        )
+        .toList(growable: false);
+    _notifications.value = [
+      ...additions.reversed,
+      ..._notifications.value,
+    ].take(20).toList(growable: false);
+    _hasUnreadNotification = true;
+  }
+
+  void _dismissNotification(String id) {
+    _notifications.value = _notifications.value
+        .where((item) => item.id != id)
+        .toList(growable: false);
+  }
+
+  void _clearUnreadNotifications() {
+    if (_hasUnreadNotification) {
+      setState(() => _hasUnreadNotification = false);
     }
-    _lastNotificationKey = key;
   }
 
   void _openNotifications() {
-    setState(() => _hasUnreadNotification = false);
+    _clearUnreadNotifications();
     Navigator.push(
       context,
       MaterialPageRoute(
         builder: (_) => NotificationsScreen(
-          snapshotListenable: _liveSnapshot,
-          connectedListenable: _liveConnected,
-          gasThreshold: _gasThreshold,
+          notificationsListenable: _notifications,
+          onDismissed: _dismissNotification,
         ),
       ),
     );
@@ -342,42 +530,69 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
 
   Future<void> _editHost() async {
     final controller = TextEditingController(text: widget.service.host);
-    final result = await showDialog<String>(
+    final result = await showModalBottomSheet<String>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Sambungkan Hub'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text('Masukkan alamat IP yang tampil di layar OLED hub.'),
-            const SizedBox(height: 16),
-            TextField(
-              controller: controller,
-              keyboardType: TextInputType.url,
-              decoration: const InputDecoration(
-                labelText: 'ALAMAT IP',
-                hintText: '192.168.1.10',
-                border: OutlineInputBorder(),
-              ),
-            ),
-          ],
+      useSafeArea: true,
+      isScrollControlled: true,
+      showDragHandle: true,
+      backgroundColor: context.space.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      ),
+      builder: (sheetContext) => Padding(
+        padding: EdgeInsets.fromLTRB(
+          20,
+          0,
+          20,
+          24 + MediaQuery.viewInsetsOf(sheetContext).bottom,
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Batal'),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Sambungkan Hub',
+                style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
+              ),
+              const SizedBox(height: 8),
+              const Text('Masukkan alamat IP yang tampil di layar OLED hub.'),
+              const SizedBox(height: 18),
+              TextField(
+                controller: controller,
+                keyboardType: TextInputType.url,
+                decoration: const InputDecoration(
+                  labelText: 'ALAMAT IP',
+                  hintText: '192.168.1.10',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 20),
+              Row(
+                children: [
+                  Expanded(
+                    child: TextButton(
+                      onPressed: () => Navigator.pop(sheetContext),
+                      child: const Text('Batal'),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: FilledButton(
+                      onPressed: () {
+                        final value = controller.text.trim();
+                        if (RegExp(r'^[a-zA-Z0-9.-]+$').hasMatch(value)) {
+                          Navigator.pop(sheetContext, value);
+                        }
+                      },
+                      child: const Text('Tes Koneksi'),
+                    ),
+                  ),
+                ],
+              ),
+            ],
           ),
-          FilledButton(
-            onPressed: () {
-              final value = controller.text.trim();
-              if (RegExp(r'^[a-zA-Z0-9.-]+$').hasMatch(value)) {
-                Navigator.pop(context, value);
-              }
-            },
-            child: const Text('Tes Koneksi'),
-          ),
-        ],
+        ),
       ),
     );
     controller.dispose();
@@ -407,20 +622,38 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) {
+    final displayRooms = _connected
+        ? _rooms
+        : _rooms.map((room) => room.copyWith(isOn: false)).toList();
+    final displayRelayOn = _connected && _relayOn;
+    final fallbackUsage = EnergyUsage.calculate(
+      rooms: displayRooms,
+      relayOn: displayRelayOn,
+      dailyKwh: _dailyKwh,
+    );
+    final onlineEnergyUsage = _firebaseEnergyAvailable
+        ? EnergyUsage(
+            currentWatts: _firebaseCurrentWatts ?? fallbackUsage.currentWatts,
+            dailyKwh: _dailyKwh,
+            activeDeviceCount:
+                _firebaseActiveDeviceCount ?? fallbackUsage.activeDeviceCount,
+          )
+        : fallbackUsage;
+    final energyUsage = EnergyUsage.forConnection(
+      connected: _connected,
+      online: onlineEnergyUsage,
+    );
     final screens = [
       ControlScreen(
-        rooms: _rooms,
-        energyUsage: EnergyUsage.calculate(
-          rooms: _rooms,
-          relayOn: _relayOn,
-          dailyKwh: _dailyKwh,
-        ),
+        profileName: _profile?.username ?? 'Willy',
+        rooms: displayRooms,
+        energyUsage: energyUsage,
         snapshot: _snapshot,
         connected: _connected,
         lastUpdated: _lastUpdated,
         gasThreshold: _gasThreshold,
         hasUnreadNotification: _hasUnreadNotification,
-        relayOn: _relayOn,
+        relayOn: displayRelayOn,
         onLightToggle: _toggleLight,
         onAllLights: _setAllLights,
         onRelayToggle: _toggleRelay,
@@ -441,7 +674,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
       ),
       NekouseScreen(
         snapshot: _snapshot,
-        rooms: _rooms,
+        rooms: displayRooms,
         connected: _connected,
         gasThreshold: _gasThreshold,
         onRefresh: _poll,
@@ -449,19 +682,19 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
         onOpenSensors: () => setState(() => _tab = 1),
       ),
       ElectricityScreen(
-        rooms: _rooms,
-        relayOn: _relayOn,
-        energyUsage: EnergyUsage.calculate(
-          rooms: _rooms,
-          relayOn: _relayOn,
-          dailyKwh: _dailyKwh,
-        ),
+        connected: _connected,
+        rooms: displayRooms,
+        relayOn: displayRelayOn,
+        energyUsage: energyUsage,
         hourlyKwh: List.unmodifiable(_hourlyKwh),
         peakWatts: _peakWattsToday,
         history: List.unmodifiable(_energyHistory),
-        onRefresh: _poll,
+        minuteSamples: List.unmodifiable(_minuteEnergy),
+        onLoadCustom: _loadCustomEnergy,
+        onRefresh: _refreshEnergy,
       ),
       SettingsScreen(
+        profileName: _profile?.username ?? 'Profil',
         connected: _connected,
         host: widget.service.host,
         gasThreshold: _gasThreshold,
@@ -469,20 +702,22 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
         notificationsEnabled: _notificationsEnabled,
         themeMode: widget.themeMode,
         onRefresh: _poll,
-        onThresholdChanged: (value) => setState(() => _gasThreshold = value),
-        onBuzzerChanged: (value) => setState(() => _buzzerEnabled = value),
+        onThresholdChanged: (value) {
+          setState(() => _gasThreshold = value);
+          unawaited(widget.appSettingsStore.saveGasThreshold(value));
+        },
+        onBuzzerChanged: (value) {
+          setState(() => _buzzerEnabled = value);
+          unawaited(widget.appSettingsStore.saveBuzzerEnabled(value));
+        },
         onNotificationsChanged: (value) => setState(() {
           _notificationsEnabled = value;
           if (!value) _hasUnreadNotification = false;
+          unawaited(widget.appSettingsStore.saveNotificationsEnabled(value));
         }),
         onThemeChanged: widget.onThemeChanged,
         onEditHost: _editHost,
-        onProfileTap: () => Navigator.push(
-          context,
-          MaterialPageRoute(
-            builder: (_) => ProfileScreen(onLogout: widget.onLogout),
-          ),
-        ),
+        onProfileTap: _openProfile,
         onLogout: widget.onLogout,
       ),
     ];

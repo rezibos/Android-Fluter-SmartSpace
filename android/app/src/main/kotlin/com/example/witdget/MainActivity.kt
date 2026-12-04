@@ -77,13 +77,80 @@ class MainActivity : FlutterActivity() {
             .setMethodCallHandler { call, result ->
                 val preferences = getSharedPreferences("nekouse_settings", MODE_PRIVATE)
                 when (call.method) {
+                    "loadAppSettings" -> result.success(
+                        mapOf(
+                            "gasThreshold" to preferences.getInt("gas_threshold", 400),
+                            "buzzerEnabled" to preferences.getBoolean("buzzer_enabled", true),
+                            "notificationsEnabled" to preferences.getBoolean(
+                                "notifications_enabled",
+                                true,
+                            ),
+                            "themeMode" to preferences.getString("theme_mode", "monochrome"),
+                        ),
+                    )
                     "loadHost" -> result.success(preferences.getString("esp32_host", null))
+                    "loadPumpLastActivatedAt" -> {
+                        val value = preferences.getLong("pump_last_activated_at", -1L)
+                        result.success(value.takeIf { it > 0L })
+                    }
                     "saveHost" -> {
                         val host = call.argument<String>("host")
                         if (host == null) {
                             result.error("INVALID_HOST", "Host is required", null)
                         } else {
                             preferences.edit().putString("esp32_host", host).apply()
+                            result.success(null)
+                        }
+                    }
+                    "saveGasThreshold" -> {
+                        val value = call.argument<Number>("value")?.toInt()
+                        if (value == null) {
+                            result.error("INVALID_SETTING", "Gas threshold is required", null)
+                        } else {
+                            preferences.edit().putInt("gas_threshold", value).apply()
+                            result.success(null)
+                        }
+                    }
+                    "saveBuzzerEnabled" -> {
+                        val value = call.argument<Boolean>("value")
+                        if (value == null) {
+                            result.error("INVALID_SETTING", "Buzzer state is required", null)
+                        } else {
+                            preferences.edit().putBoolean("buzzer_enabled", value).apply()
+                            result.success(null)
+                        }
+                    }
+                    "saveNotificationsEnabled" -> {
+                        val value = call.argument<Boolean>("value")
+                        if (value == null) {
+                            result.error("INVALID_SETTING", "Notification state is required", null)
+                        } else {
+                            preferences.edit().putBoolean("notifications_enabled", value).apply()
+                            result.success(null)
+                        }
+                    }
+                    "saveThemeMode" -> {
+                        val value = call.argument<String>("value")
+                        if (value == null) {
+                            result.error("INVALID_SETTING", "Theme mode is required", null)
+                        } else {
+                            preferences.edit().putString("theme_mode", value).apply()
+                            result.success(null)
+                        }
+                    }
+                    "savePumpLastActivatedAt" -> {
+                        val milliseconds =
+                            call.argument<Number>("millisecondsSinceEpoch")?.toLong()
+                        if (milliseconds == null || milliseconds <= 0L) {
+                            result.error(
+                                "INVALID_PUMP_ACTIVITY",
+                                "Activation timestamp is required",
+                                null,
+                            )
+                        } else {
+                            preferences.edit()
+                                .putLong("pump_last_activated_at", milliseconds)
+                                .apply()
                             result.success(null)
                         }
                     }
@@ -142,5 +209,6 @@ class MainActivity : FlutterActivity() {
             }
 
         FirebaseTelemetryChannel().register(flutterEngine)
+        FirebaseProfileChannel().register(flutterEngine)
     }
 }

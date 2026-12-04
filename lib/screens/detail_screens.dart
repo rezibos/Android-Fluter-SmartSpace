@@ -3,8 +3,11 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
+import '../models/app_notification.dart';
 import '../models/room_light.dart';
-import '../models/sensor_snapshot.dart';
+import '../models/user_profile.dart';
+import '../services/profile_service.dart';
+import '../services/pump_activity_store.dart';
 import '../theme/space_theme.dart';
 import '../widgets/space_widgets.dart';
 
@@ -434,75 +437,282 @@ class PumpDetailScreen extends StatefulWidget {
     super.key,
     required this.isOn,
     required this.onChanged,
+    this.activityStore,
+    this.now,
   });
   final bool isOn;
-  final ValueChanged<bool> onChanged;
+  final Future<bool> Function(bool) onChanged;
+  final PumpActivityStore? activityStore;
+  final DateTime Function()? now;
   @override
   State<PumpDetailScreen> createState() => _PumpDetailScreenState();
 }
 
 class _PumpDetailScreenState extends State<PumpDetailScreen> {
   late bool isOn = widget.isOn;
+  late final PumpActivityStore activityStore =
+      widget.activityStore ?? PlatformPumpActivityStore();
+  late final DateTime Function() now = widget.now ?? DateTime.now;
+  DateTime? lastActivatedAt;
+  bool commandInFlight = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadLastActivatedAt();
+  }
+
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(
-      backgroundColor: Colors.transparent,
-      title: const Text('Pompa Air'),
-    ),
-    body: Padding(
-      padding: const EdgeInsets.all(20),
-      child: Column(
-        children: [
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(24),
-            decoration: BoxDecoration(
-              color: context.space.surface,
-              borderRadius: BorderRadius.circular(28),
-              border: Border.all(color: context.space.border),
+    body: SafeArea(
+      child: SingleChildScrollView(
+        key: const ValueKey('pump-detail-scroll'),
+        padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            IconButton(
+              onPressed: () => Navigator.maybePop(context),
+              padding: EdgeInsets.zero,
+              alignment: Alignment.centerLeft,
+              icon: const Icon(Icons.arrow_back_rounded),
             ),
-            child: Column(
-              children: [
-                Container(
-                  width: 100,
-                  height: 100,
-                  decoration: BoxDecoration(
-                    color: isOn ? context.space.active : context.space.muted,
-                    shape: BoxShape.circle,
+            const SizedBox(height: 8),
+            const Text(
+              'Pompa Air',
+              style: TextStyle(fontSize: 29, fontWeight: FontWeight.w800),
+            ),
+            const SizedBox(height: 26),
+            _PumpHero(
+              isOn: isOn,
+              enabled: !commandInFlight,
+              onChanged: _setPump,
+            ),
+            const SizedBox(height: 14),
+            _PumpMetricRow(
+              icon: Icons.bolt_rounded,
+              label: 'ESTIMASI DAYA',
+              value: isOn ? '65 W' : '0 W',
+            ),
+            const SizedBox(height: 10),
+            _PumpMetricRow(
+              icon: Icons.schedule_rounded,
+              label: 'AKTIF TERAKHIR',
+              value: _lastActivatedLabel,
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+
+  String get _lastActivatedLabel {
+    final value = lastActivatedAt;
+    if (value == null) return '--:--';
+    final currentTime = now();
+    final time =
+        '${value.hour.toString().padLeft(2, '0')}:'
+        '${value.minute.toString().padLeft(2, '0')}';
+    if (value.year == currentTime.year &&
+        value.month == currentTime.month &&
+        value.day == currentTime.day) {
+      return time;
+    }
+    return '${value.day.toString().padLeft(2, '0')}/'
+        '${value.month.toString().padLeft(2, '0')}/'
+        '${value.year} $time';
+  }
+
+  Future<void> _loadLastActivatedAt() async {
+    try {
+      final stored = await activityStore.load();
+      if (!mounted || stored == null || lastActivatedAt != null) return;
+      setState(() => lastActivatedAt = stored);
+    } on Object {
+      // Keep the empty state when local storage is unavailable.
+    }
+  }
+
+  Future<void> _setPump(bool value) async {
+    if (commandInFlight) return;
+    setState(() => commandInFlight = true);
+    final succeeded = await widget.onChanged(value);
+    if (!mounted) return;
+    setState(() {
+      commandInFlight = false;
+      if (!succeeded) return;
+      isOn = value;
+      if (value) lastActivatedAt = now();
+    });
+    if (succeeded && value) {
+      try {
+        await activityStore.save(lastActivatedAt!);
+      } on Object {
+        // The relay succeeded; keep the live timestamp if persistence fails.
+      }
+    }
+  }
+}
+
+class _PumpHero extends StatelessWidget {
+  const _PumpHero({
+    required this.isOn,
+    required this.enabled,
+    required this.onChanged,
+  });
+
+  final bool isOn;
+  final bool enabled;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: double.infinity,
+    padding: const EdgeInsets.fromLTRB(20, 22, 20, 20),
+    decoration: BoxDecoration(
+      color: context.space.surface,
+      borderRadius: BorderRadius.circular(28),
+      border: Border.all(color: context.space.border),
+    ),
+    child: Column(
+      children: [
+        const _PumpTankIllustration(),
+        const SizedBox(height: 8),
+        Text(
+          isOn ? 'AIR MENGALIR KE KAMAR MANDI' : 'SIAP MENGALIRKAN AIR',
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            color: context.space.active,
+            fontSize: 10,
+            fontWeight: FontWeight.w800,
+            letterSpacing: 1.2,
+          ),
+        ),
+        const SizedBox(height: 7),
+        Text(
+          isOn ? 'Pompa Aktif' : 'Pompa Nonaktif',
+          style: const TextStyle(fontSize: 25, fontWeight: FontWeight.w800),
+        ),
+        const SizedBox(height: 22),
+        SizedBox(
+          width: double.infinity,
+          height: 58,
+          child: FilledButton.icon(
+            key: const ValueKey('pump-action-button'),
+            onPressed: enabled ? () => onChanged(!isOn) : null,
+            style: FilledButton.styleFrom(
+              backgroundColor: isOn
+                  ? context.space.muted
+                  : context.space.active,
+              foregroundColor: isOn
+                  ? context.space.ink
+                  : context.space.onActive,
+              disabledBackgroundColor: isOn
+                  ? context.space.muted
+                  : context.space.active,
+              disabledForegroundColor: isOn
+                  ? context.space.ink
+                  : context.space.onActive,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(18),
+                side: BorderSide(
+                  color: isOn ? context.space.border : context.space.active,
+                ),
+              ),
+              textStyle: const TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+            icon: enabled
+                ? Icon(
+                    isOn
+                        ? Icons.power_settings_new_rounded
+                        : Icons.play_arrow_rounded,
+                    size: 22,
+                  )
+                : SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2.4,
+                      color: isOn ? context.space.ink : context.space.onActive,
+                    ),
                   ),
-                  child: Icon(
-                    Icons.water_drop_outlined,
-                    color: isOn ? context.space.onActive : context.space.ink,
-                    size: 46,
-                  ),
-                ),
-                const SizedBox(height: 22),
-                Text(
-                  isOn ? 'Pompa Aktif' : 'Pompa Nonaktif',
-                  style: const TextStyle(
-                    fontSize: 24,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  'Tandon Utama • Status mengikuti Smart Space Hub',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(color: context.space.inkMuted),
-                ),
-                const SizedBox(height: 24),
-                SpaceToggle(
-                  value: isOn,
-                  onChanged: (value) {
-                    setState(() => isOn = value);
-                    widget.onChanged(value);
-                  },
-                ),
-              ],
+            label: Text(
+              enabled
+                  ? (isOn ? 'Matikan Pompa' : 'Nyalakan Pompa')
+                  : 'Memproses...',
             ),
           ),
-        ],
+        ),
+      ],
+    ),
+  );
+}
+
+class _PumpTankIllustration extends StatelessWidget {
+  const _PumpTankIllustration();
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    label: 'Pompa air tandon utama',
+    image: true,
+    child: SizedBox(
+      key: const ValueKey('pump-tank-illustration'),
+      width: 220,
+      height: 170,
+      child: Image.asset(
+        'assets/devices/pompa.png',
+        width: 210,
+        height: 160,
+        fit: BoxFit.contain,
+        semanticLabel: 'Gambar pompa air tandon utama',
       ),
+    ),
+  );
+}
+
+class _PumpMetricRow extends StatelessWidget {
+  const _PumpMetricRow({
+    required this.icon,
+    required this.label,
+    required this.value,
+  });
+
+  final IconData icon;
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    constraints: const BoxConstraints(minHeight: 68),
+    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+    decoration: BoxDecoration(
+      color: context.space.surface,
+      borderRadius: BorderRadius.circular(20),
+      border: Border.all(color: context.space.border),
+    ),
+    child: Row(
+      children: [
+        Icon(icon, color: context.space.active, size: 25),
+        const SizedBox(width: 22),
+        Expanded(
+          child: Text(
+            label,
+            style: TextStyle(
+              color: context.space.inkMuted,
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+              letterSpacing: .3,
+            ),
+          ),
+        ),
+        Text(
+          value,
+          style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
+        ),
+      ],
     ),
   );
 }
@@ -510,206 +720,405 @@ class _PumpDetailScreenState extends State<PumpDetailScreen> {
 class NotificationsScreen extends StatelessWidget {
   const NotificationsScreen({
     super.key,
-    required this.snapshotListenable,
-    required this.connectedListenable,
-    required this.gasThreshold,
+    required this.notificationsListenable,
+    required this.onDismissed,
   });
-  final ValueListenable<SensorSnapshot?> snapshotListenable;
-  final ValueListenable<bool> connectedListenable;
-  final int gasThreshold;
+
+  final ValueListenable<List<AppNotification>> notificationsListenable;
+  final ValueChanged<String> onDismissed;
+
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
       backgroundColor: Colors.transparent,
       title: const Text('Notifikasi'),
     ),
-    body: ValueListenableBuilder<SensorSnapshot?>(
-      valueListenable: snapshotListenable,
-      builder: (context, snapshot, _) => ValueListenableBuilder<bool>(
-        valueListenable: connectedListenable,
-        builder: (context, connected, _) => ListView(
+    body: ValueListenableBuilder<List<AppNotification>>(
+      valueListenable: notificationsListenable,
+      builder: (context, notifications, _) {
+        const sectionTitle = Text(
+          'HARI INI',
+          style: TextStyle(
+            fontSize: 11,
+            fontWeight: FontWeight.w700,
+            letterSpacing: 1,
+          ),
+        );
+        if (notifications.isEmpty) {
+          return const Padding(
+            padding: EdgeInsets.all(20),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                sectionTitle,
+                Expanded(child: Center(child: _EmptyNotifications())),
+              ],
+            ),
+          );
+        }
+        return ListView(
           padding: const EdgeInsets.all(20),
           children: [
-            const Text(
-              'HARI INI',
-              style: TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w700,
-                letterSpacing: 1,
-              ),
-            ),
+            sectionTitle,
             const SizedBox(height: 12),
-            if (!connected || snapshot == null)
-              const _Notice(
-                icon: Icons.wifi_off_rounded,
-                title: 'ESP32 tidak terhubung',
-                detail: 'Status keamanan terkini belum dapat dipastikan.',
-              )
-            else if (snapshot.isGasDanger(gasThreshold))
-              const _Notice(
-                icon: Icons.warning_amber_rounded,
-                title: 'Gas bocor terdeteksi',
-                detail: 'Kadar gas melewati batas aman.',
-                danger: true,
-              )
-            else
-              Center(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 60),
-                  child: Column(
-                    children: [
-                      Icon(Icons.pets_outlined, size: 72),
-                      SizedBox(height: 16),
-                      Text(
-                        'Belum ada peringatan. Rumahmu aman.',
-                        textAlign: TextAlign.center,
-                      ),
-                    ],
-                  ),
-                ),
+            for (var index = 0; index < notifications.length; index++) ...[
+              _DismissibleNotice(
+                notification: notifications[index],
+                onDismissed: onDismissed,
               ),
+              if (index != notifications.length - 1) const SizedBox(height: 10),
+            ],
           ],
-        ),
-      ),
+        );
+      },
     ),
+  );
+}
+
+class _EmptyNotifications extends StatelessWidget {
+  const _EmptyNotifications();
+
+  @override
+  Widget build(BuildContext context) => const Center(
+    child: Column(
+      key: ValueKey('empty-notifications-content'),
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(Icons.pets_outlined, size: 72),
+        SizedBox(height: 16),
+        Text('Belum ada notifikasi', textAlign: TextAlign.center),
+      ],
+    ),
+  );
+}
+
+class _DismissibleNotice extends StatelessWidget {
+  const _DismissibleNotice({
+    required this.notification,
+    required this.onDismissed,
+  });
+
+  final AppNotification notification;
+  final ValueChanged<String> onDismissed;
+
+  @override
+  Widget build(BuildContext context) => Dismissible(
+    key: ValueKey('notification-${notification.id}'),
+    direction: DismissDirection.horizontal,
+    onDismissed: (_) => onDismissed(notification.id),
+    child: _Notice(notification: notification),
   );
 }
 
 class _Notice extends StatelessWidget {
-  const _Notice({
-    required this.icon,
-    required this.title,
-    required this.detail,
-    this.danger = false,
-  });
-  final IconData icon;
-  final String title;
-  final String detail;
-  final bool danger;
+  const _Notice({required this.notification});
+
+  final AppNotification notification;
+
   @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.all(18),
-    decoration: BoxDecoration(
-      color: danger ? SpacePalette.danger : context.space.surface,
-      borderRadius: BorderRadius.circular(24),
-    ),
-    child: Row(
-      children: [
-        Icon(icon, color: danger ? Colors.white : context.space.ink),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                title,
-                style: TextStyle(
-                  color: danger ? Colors.white : context.space.ink,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                detail,
-                style: TextStyle(
-                  color: danger ? Colors.white : context.space.inkMuted,
-                ),
-              ),
-            ],
+  Widget build(BuildContext context) {
+    final config = switch (notification.type) {
+      AppNotificationType.gas => (
+        icon: Icons.warning_amber_rounded,
+        title: 'Gas bocor terdeteksi',
+        detail: 'Kadar gas melewati batas aman.',
+        danger: true,
+      ),
+      AppNotificationType.rain => (
+        icon: Icons.water_drop_outlined,
+        title: 'Hujan terdeteksi',
+        detail: 'Sensor mendeteksi air hujan di area rumah.',
+        danger: false,
+      ),
+      AppNotificationType.hubOffline => (
+        icon: Icons.wifi_off_rounded,
+        title: 'ESP32 tidak terhubung',
+        detail: 'Status keamanan terkini belum dapat dipastikan.',
+        danger: false,
+      ),
+    };
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: config.danger ? SpacePalette.danger : context.space.surface,
+        borderRadius: BorderRadius.circular(24),
+        border: config.danger ? null : Border.all(color: context.space.border),
+      ),
+      child: Row(
+        children: [
+          Icon(
+            config.icon,
+            color: config.danger ? Colors.white : context.space.active,
           ),
-        ),
-      ],
-    ),
-  );
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  config.title,
+                  style: TextStyle(
+                    color: config.danger ? Colors.white : context.space.ink,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  config.detail,
+                  style: TextStyle(
+                    color: config.danger
+                        ? Colors.white
+                        : context.space.inkMuted,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
-class ProfileScreen extends StatelessWidget {
-  const ProfileScreen({super.key, required this.onLogout});
+class ProfileSheet extends StatefulWidget {
+  const ProfileSheet({
+    super.key,
+    required this.profileService,
+    required this.onLogout,
+  });
+
+  final ProfileService profileService;
   final Future<void> Function() onLogout;
+
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(
-      backgroundColor: Colors.transparent,
-      title: const Text('Profil'),
+  State<ProfileSheet> createState() => _ProfileSheetState();
+}
+
+class _ProfileSheetState extends State<ProfileSheet> {
+  final _formKey = GlobalKey<FormState>();
+  final _usernameController = TextEditingController();
+  final _phoneController = TextEditingController();
+  bool _loading = true;
+  bool _saving = false;
+  String? _error;
+  String _displayUsername = '';
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void dispose() {
+    _usernameController.dispose();
+    _phoneController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final profile = await widget.profileService.load();
+      if (!mounted) return;
+      _usernameController.text = profile.username;
+      _phoneController.text = profile.phone;
+      setState(() {
+        _displayUsername = profile.username;
+        _loading = false;
+      });
+    } on ProfileException catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _error = error.message;
+        _loading = false;
+      });
+    }
+  }
+
+  Future<void> _save() async {
+    if (!_formKey.currentState!.validate() || _saving) return;
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    final profile = UserProfile(
+      username: _usernameController.text.trim(),
+      phone: _phoneController.text.trim(),
+    );
+    try {
+      final saved = await widget.profileService.save(profile);
+      if (mounted) Navigator.pop(context, saved);
+    } on ProfileException catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _saving = false;
+        _error = error.message;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: EdgeInsets.fromLTRB(
+      20,
+      0,
+      20,
+      24 + MediaQuery.viewInsetsOf(context).bottom,
     ),
-    body: ListView(
-      padding: const EdgeInsets.all(20),
-      children: [
-        CircleAvatar(
-          radius: 48,
-          backgroundColor: context.space.muted,
-          child: Icon(Icons.person_outline, color: context.space.ink, size: 44),
-        ),
-        const SizedBox(height: 10),
-        const Center(
-          child: Text(
-            'Willy',
-            style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
-          ),
-        ),
-        const SizedBox(height: 28),
-        const TextField(
-          decoration: InputDecoration(
-            labelText: 'NAMA LENGKAP',
-            border: OutlineInputBorder(),
-          ),
-        ),
-        const SizedBox(height: 14),
-        const TextField(
-          decoration: InputDecoration(
-            labelText: 'EMAIL',
-            border: OutlineInputBorder(),
-          ),
-        ),
-        const SizedBox(height: 14),
-        const TextField(
-          decoration: InputDecoration(
-            labelText: 'NOMOR HP',
-            border: OutlineInputBorder(),
-          ),
-        ),
-        const SizedBox(height: 18),
-        SizedBox(
-          height: 52,
-          child: FilledButton(
-            onPressed: () => ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(content: Text('Profil lokal disimpan.')),
-            ),
-            child: const Text('Simpan Perubahan'),
-          ),
-        ),
-        const SizedBox(height: 12),
-        OutlinedButton.icon(
-          onPressed: () async {
-            final confirmed = await showDialog<bool>(
-              context: context,
-              builder: (context) => AlertDialog(
-                title: const Text('Keluar dari akun?'),
-                content: const Text(
-                  'Kamu perlu login kembali untuk mengontrol rumah.',
+    child: _loading
+        ? const Center(child: CircularProgressIndicator())
+        : _error != null && _usernameController.text.isEmpty
+        ? _loadFailure()
+        : Form(
+            key: _formKey,
+            child: ListView(
+              children: [
+                const Text(
+                  'Profil',
+                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
                 ),
-                actions: [
-                  TextButton(
-                    onPressed: () => Navigator.pop(context, false),
-                    child: const Text('Batal'),
+                const SizedBox(height: 18),
+                CircleAvatar(
+                  radius: 42,
+                  backgroundColor: context.space.muted,
+                  child: Icon(
+                    Icons.person_outline,
+                    color: context.space.ink,
+                    size: 40,
                   ),
-                  FilledButton(
-                    onPressed: () => Navigator.pop(context, true),
-                    child: const Text('Keluar'),
+                ),
+                const SizedBox(height: 10),
+                Center(
+                  child: Text(
+                    _displayUsername.isEmpty ? 'Profil' : _displayUsername,
+                    style: const TextStyle(
+                      fontSize: 22,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 24),
+                TextFormField(
+                  controller: _usernameController,
+                  textCapitalization: TextCapitalization.none,
+                  autocorrect: false,
+                  onChanged: (value) =>
+                      setState(() => _displayUsername = value),
+                  validator: _validateUsername,
+                  decoration: const InputDecoration(
+                    labelText: 'USERNAME',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 14),
+                TextFormField(
+                  controller: _phoneController,
+                  keyboardType: TextInputType.phone,
+                  autofillHints: const [AutofillHints.telephoneNumber],
+                  validator: _validatePhone,
+                  decoration: const InputDecoration(
+                    labelText: 'NOMOR TELEPON',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                if (_error != null) ...[
+                  const SizedBox(height: 12),
+                  Text(
+                    _error!,
+                    style: const TextStyle(
+                      color: SpacePalette.danger,
+                      fontSize: 12,
+                    ),
                   ),
                 ],
-              ),
-            );
-            if (confirmed == true) await onLogout();
-          },
-          style: OutlinedButton.styleFrom(
-            foregroundColor: SpacePalette.danger,
-            minimumSize: const Size.fromHeight(52),
+                const SizedBox(height: 18),
+                SizedBox(
+                  height: 52,
+                  child: FilledButton(
+                    onPressed: _saving ? null : _save,
+                    child: _saving
+                        ? const SizedBox.square(
+                            dimension: 20,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Text('Simpan Perubahan'),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                _logoutButton(context),
+              ],
+            ),
           ),
-          icon: const Icon(Icons.logout_rounded),
-          label: const Text('Keluar'),
-        ),
+  );
+
+  Widget _loadFailure() => Center(
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        const Icon(Icons.cloud_off_outlined, size: 40),
+        const SizedBox(height: 12),
+        Text(_error!, textAlign: TextAlign.center),
+        const SizedBox(height: 12),
+        FilledButton.tonal(onPressed: _load, child: const Text('Coba Lagi')),
       ],
     ),
   );
+
+  Widget _logoutButton(BuildContext context) => TextButton.icon(
+    onPressed: () async {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Keluar dari akun?'),
+          content: const Text(
+            'Kamu perlu login kembali untuk mengontrol rumah.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Batal'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Keluar'),
+            ),
+          ],
+        ),
+      );
+      if (confirmed == true) await widget.onLogout();
+    },
+    style: TextButton.styleFrom(
+      foregroundColor: SpacePalette.danger,
+      backgroundColor: SpacePalette.danger.withValues(alpha: .08),
+      minimumSize: const Size.fromHeight(52),
+      side: BorderSide(color: SpacePalette.danger.withValues(alpha: .18)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+    ),
+    icon: const Icon(Icons.logout_rounded),
+    label: const Text('Keluar'),
+  );
+
+  String? _validateUsername(String? value) {
+    final username = value?.trim() ?? '';
+    if (username.length < 2 ||
+        username.length > 30 ||
+        !RegExp(r'^[A-Za-z0-9._-]+$').hasMatch(username)) {
+      return 'Gunakan 2–30 huruf, angka, titik, garis, atau underscore.';
+    }
+    return null;
+  }
+
+  String? _validatePhone(String? value) {
+    final phone = value?.trim() ?? '';
+    if (phone.length < 6 ||
+        phone.length > 20 ||
+        !RegExp(r'^[0-9+() -]+$').hasMatch(phone)) {
+      return 'Masukkan nomor HP yang valid.';
+    }
+    return null;
+  }
 }
