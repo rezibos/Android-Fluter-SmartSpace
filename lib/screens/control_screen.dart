@@ -32,6 +32,8 @@ class ControlScreen extends StatefulWidget {
     required this.onRelayToggle,
     required this.onClotheslineToggle,
     required this.onTvToggle,
+    required this.onClotheslineTap,
+    required this.onTvTap,
     required this.onLightTap,
     required this.onPumpTap,
     required this.onNotificationsTap,
@@ -57,6 +59,8 @@ class ControlScreen extends StatefulWidget {
   final ValueChanged<bool> onRelayToggle;
   final ValueChanged<bool> onClotheslineToggle;
   final ValueChanged<bool> onTvToggle;
+  final VoidCallback onClotheslineTap;
+  final VoidCallback onTvTap;
   final ValueChanged<RoomLight> onLightTap;
   final VoidCallback onPumpTap;
   final VoidCallback onNotificationsTap;
@@ -90,6 +94,8 @@ class _ControlScreenState extends State<ControlScreen> {
   ValueChanged<bool> get onRelayToggle => widget.onRelayToggle;
   ValueChanged<bool> get onClotheslineToggle => widget.onClotheslineToggle;
   ValueChanged<bool> get onTvToggle => widget.onTvToggle;
+  VoidCallback get onClotheslineTap => widget.onClotheslineTap;
+  VoidCallback get onTvTap => widget.onTvTap;
   ValueChanged<RoomLight> get onLightTap => widget.onLightTap;
   VoidCallback get onPumpTap => widget.onPumpTap;
   VoidCallback get onNotificationsTap => widget.onNotificationsTap;
@@ -727,6 +733,7 @@ class _ControlScreenState extends State<ControlScreen> {
                     isOn: clotheslineOn,
                     enabled: connected,
                     toggleKey: const ValueKey('clothesline-toggle'),
+                    onTap: onClotheslineTap,
                     onToggle: onClotheslineToggle,
                   );
                 }
@@ -736,6 +743,7 @@ class _ControlScreenState extends State<ControlScreen> {
                   isOn: tvOn,
                   enabled: connected,
                   toggleKey: const ValueKey('tv-toggle'),
+                  onTap: onTvTap,
                   onToggle: onTvToggle,
                 );
               }

@@ -124,10 +124,14 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     final clotheslineValues = <bool>[];
     final tvValues = <bool>[];
+    var clotheslineOpened = false;
+    var tvOpened = false;
     await tester.pumpWidget(
       _app(
         onClotheslineToggle: clotheslineValues.add,
         onTvToggle: tvValues.add,
+        onClotheslineTap: () => clotheslineOpened = true,
+        onTvTap: () => tvOpened = true,
       ),
     );
 
@@ -145,6 +149,11 @@ void main() {
 
     expect(clotheslineValues, [true]);
     expect(tvValues, [false]);
+
+    await tester.tap(find.byKey(const ValueKey('Jemuran-image')));
+    await tester.tap(find.byKey(const ValueKey('TV-image')));
+    expect(clotheslineOpened, isTrue);
+    expect(tvOpened, isTrue);
   });
 }
 
@@ -156,6 +165,8 @@ Widget _app({
   VoidCallback? onViewElectricity,
   ValueChanged<bool>? onClotheslineToggle,
   ValueChanged<bool>? onTvToggle,
+  VoidCallback? onClotheslineTap,
+  VoidCallback? onTvTap,
 }) => MaterialApp(
   theme: SpaceTheme.build(SpaceThemeMode.monochrome),
   home: Scaffold(
@@ -188,6 +199,8 @@ Widget _app({
       onRelayToggle: (_) {},
       onClotheslineToggle: onClotheslineToggle ?? (_) {},
       onTvToggle: onTvToggle ?? (_) {},
+      onClotheslineTap: onClotheslineTap ?? () {},
+      onTvTap: onTvTap ?? () {},
       onLightTap: (_) {},
       onPumpTap: () {},
       onNotificationsTap: () {},

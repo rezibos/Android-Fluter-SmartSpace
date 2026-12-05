@@ -466,27 +466,31 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     }
   }
 
-  Future<void> _toggleClothesline(bool value) async {
+  Future<bool> _toggleClothesline(bool value) async {
     final previous = _clotheslineOn;
     setState(() => _clotheslineOn = value);
     try {
       await widget.service.setClothesline(value);
+      return true;
     } catch (_) {
-      if (!mounted) return;
+      if (!mounted) return false;
       setState(() => _clotheslineOn = previous);
       _showFailure();
+      return false;
     }
   }
 
-  Future<void> _toggleTv(bool value) async {
+  Future<bool> _toggleTv(bool value) async {
     final previous = _tvOn;
     setState(() => _tvOn = value);
     try {
       await widget.service.setTv(value);
+      return true;
     } catch (_) {
-      if (!mounted) return;
+      if (!mounted) return false;
       setState(() => _tvOn = previous);
       _showFailure();
+      return false;
     }
   }
 
@@ -595,6 +599,22 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   void _openPump() => Navigator.of(context).push(
     MaterialPageRoute(
       builder: (_) => PumpDetailScreen(isOn: _relayOn, onChanged: _toggleRelay),
+    ),
+  );
+
+  void _openClothesline() => Navigator.of(context).push(
+    MaterialPageRoute(
+      builder: (_) => DeviceHeroDetailScreen.clothesline(
+        isOn: _clotheslineOn,
+        onChanged: _toggleClothesline,
+      ),
+    ),
+  );
+
+  void _openTv() => Navigator.of(context).push(
+    MaterialPageRoute(
+      builder: (_) =>
+          DeviceHeroDetailScreen.tv(isOn: _tvOn, onChanged: _toggleTv),
     ),
   );
 
@@ -731,6 +751,8 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
         onRelayToggle: _toggleRelay,
         onClotheslineToggle: _toggleClothesline,
         onTvToggle: _toggleTv,
+        onClotheslineTap: _openClothesline,
+        onTvTap: _openTv,
         onLightTap: _openLight,
         onPumpTap: _openPump,
         onNotificationsTap: _openNotifications,

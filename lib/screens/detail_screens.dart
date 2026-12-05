@@ -20,6 +20,256 @@ String lightAssetForRoom(String roomId) => switch (roomId) {
   _ => 'assets/devices/lamp_tengah.png',
 };
 
+class DeviceHeroDetailScreen extends StatefulWidget {
+  const DeviceHeroDetailScreen._({
+    required this.title,
+    required this.assetPath,
+    required this.description,
+    required this.activateLabel,
+    required this.deactivateLabel,
+    required this.metricLabel,
+    required this.metricValue,
+    required this.isOn,
+    required this.onChanged,
+  });
+
+  factory DeviceHeroDetailScreen.clothesline({
+    required bool isOn,
+    required Future<bool> Function(bool) onChanged,
+  }) => DeviceHeroDetailScreen._(
+    title: 'Jemuran',
+    assetPath: 'assets/devices/jemuran.png',
+    description:
+        'Tarik jemuran dari ponsel atau biarkan sensor hujan bekerja otomatis.',
+    activateLabel: 'Aktifkan Jemuran',
+    deactivateLabel: 'Kembalikan Jemuran',
+    metricLabel: 'Mode otomatis',
+    metricValue: 'Hujan aktif',
+    isOn: isOn,
+    onChanged: onChanged,
+  );
+
+  factory DeviceHeroDetailScreen.tv({
+    required bool isOn,
+    required Future<bool> Function(bool) onChanged,
+  }) => DeviceHeroDetailScreen._(
+    title: 'TV',
+    assetPath: 'assets/devices/tv.png',
+    description:
+        'Hidupkan atau matikan layar OLED Smart Space langsung dari ponsel.',
+    activateLabel: 'Hidupkan TV',
+    deactivateLabel: 'Matikan TV',
+    metricLabel: 'Koneksi layar',
+    metricValue: 'OLED 0,96 inci',
+    isOn: isOn,
+    onChanged: onChanged,
+  );
+
+  final String title;
+  final String assetPath;
+  final String description;
+  final String activateLabel;
+  final String deactivateLabel;
+  final String metricLabel;
+  final String metricValue;
+  final bool isOn;
+  final Future<bool> Function(bool) onChanged;
+
+  @override
+  State<DeviceHeroDetailScreen> createState() => _DeviceHeroDetailScreenState();
+}
+
+class _DeviceHeroDetailScreenState extends State<DeviceHeroDetailScreen> {
+  late bool isOn = widget.isOn;
+  bool commandInFlight = false;
+  String lastChanged = 'Belum pernah';
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    body: SafeArea(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(20, 10, 20, 28),
+        child: Column(
+          children: [
+            Row(
+              children: [
+                IconButton(
+                  tooltip: 'Kembali',
+                  onPressed: () => Navigator.maybePop(context),
+                  icon: const Icon(Icons.arrow_back_rounded),
+                ),
+                const Spacer(),
+                Text(
+                  'NEKOUSE',
+                  style: TextStyle(
+                    color: context.space.active,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w900,
+                    letterSpacing: 2.5,
+                  ),
+                ),
+                const Spacer(),
+                const SizedBox(width: 48),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
+              decoration: BoxDecoration(
+                color: isOn
+                    ? context.space.active.withValues(alpha: .12)
+                    : context.space.muted,
+                borderRadius: BorderRadius.circular(99),
+              ),
+              child: Text(
+                isOn ? 'Sedang aktif' : 'Siap digunakan',
+                style: TextStyle(
+                  color: isOn ? context.space.active : context.space.inkMuted,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ),
+            SizedBox(
+              height: 300,
+              child: AnimatedOpacity(
+                opacity: isOn ? 1 : .68,
+                duration: const Duration(milliseconds: 220),
+                child: Image.asset(
+                  widget.assetPath,
+                  fit: BoxFit.contain,
+                  semanticLabel: 'Gambar ${widget.title}',
+                ),
+              ),
+            ),
+            Text(
+              widget.title,
+              style: const TextStyle(
+                fontFamily: 'serif',
+                fontSize: 36,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              widget.description,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: context.space.inkMuted,
+                fontSize: 13,
+                height: 1.5,
+              ),
+            ),
+            const SizedBox(height: 20),
+            SizedBox(
+              width: double.infinity,
+              height: 58,
+              child: FilledButton(
+                key: const ValueKey('device-hero-action'),
+                onPressed: commandInFlight ? null : _toggle,
+                style: FilledButton.styleFrom(
+                  backgroundColor: isOn
+                      ? context.space.surface
+                      : context.space.active,
+                  foregroundColor: isOn
+                      ? context.space.active
+                      : context.space.onActive,
+                  side: BorderSide(color: context.space.active),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(19),
+                  ),
+                ),
+                child: Text(
+                  isOn ? widget.deactivateLabel : widget.activateLabel,
+                  style: const TextStyle(fontWeight: FontWeight.w900),
+                ),
+              ),
+            ),
+            const SizedBox(height: 16),
+            Row(
+              children: [
+                Expanded(
+                  child: _DeviceHeroMetric(
+                    label: widget.metricLabel,
+                    value: widget.metricValue,
+                    highlighted: true,
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: _DeviceHeroMetric(
+                    label: 'Terakhir berubah',
+                    value: lastChanged,
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+
+  Future<void> _toggle() async {
+    final next = !isOn;
+    setState(() => commandInFlight = true);
+    final succeeded = await widget.onChanged(next);
+    if (!mounted) return;
+    setState(() {
+      commandInFlight = false;
+      if (!succeeded) return;
+      isOn = next;
+      lastChanged = 'Baru saja';
+    });
+  }
+}
+
+class _DeviceHeroMetric extends StatelessWidget {
+  const _DeviceHeroMetric({
+    required this.label,
+    required this.value,
+    this.highlighted = false,
+  });
+
+  final String label;
+  final String value;
+  final bool highlighted;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    constraints: const BoxConstraints(minHeight: 92),
+    padding: const EdgeInsets.all(15),
+    decoration: BoxDecoration(
+      color: context.space.surface,
+      border: Border.all(color: context.space.border),
+      borderRadius: BorderRadius.circular(19),
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label.toUpperCase(),
+          style: TextStyle(
+            color: context.space.inkMuted,
+            fontSize: 10,
+            fontWeight: FontWeight.w800,
+            letterSpacing: .7,
+          ),
+        ),
+        const SizedBox(height: 8),
+        Text(
+          value,
+          style: TextStyle(
+            color: highlighted ? context.space.active : context.space.ink,
+            fontSize: 14,
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
 class LightDetailScreen extends StatefulWidget {
   const LightDetailScreen({
     super.key,
