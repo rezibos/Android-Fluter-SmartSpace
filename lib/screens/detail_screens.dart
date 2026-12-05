@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../models/app_notification.dart';
 import '../models/room_light.dart';
 import '../models/user_profile.dart';
+import '../services/device_activity_store.dart';
 import '../services/profile_service.dart';
 import '../services/pump_activity_store.dart';
 import '../theme/space_theme.dart';
@@ -31,6 +32,7 @@ class DeviceHeroDetailScreen extends StatefulWidget {
     required this.metricLabel,
     required this.metricValue,
     required this.metricIcon,
+    required this.deviceId,
     required this.isOn,
     required this.onChanged,
     this.now,
@@ -50,6 +52,7 @@ class DeviceHeroDetailScreen extends StatefulWidget {
     metricLabel: 'Mode otomatis',
     metricValue: 'Hujan aktif',
     metricIcon: Icons.water_drop_outlined,
+    deviceId: 'clothesline',
     isOn: isOn,
     onChanged: onChanged,
     now: now,
@@ -67,8 +70,9 @@ class DeviceHeroDetailScreen extends StatefulWidget {
     activateLabel: 'Hidupkan TV',
     deactivateLabel: 'Matikan TV',
     metricLabel: 'Koneksi layar',
-    metricValue: 'OLED 0,96 inci',
+    metricValue: 'Samsung',
     metricIcon: Icons.tv_rounded,
+    deviceId: 'tv',
     isOn: isOn,
     onChanged: onChanged,
     now: now,
@@ -83,6 +87,7 @@ class DeviceHeroDetailScreen extends StatefulWidget {
   final String metricLabel;
   final String metricValue;
   final IconData metricIcon;
+  final String deviceId;
   final bool isOn;
   final Future<bool> Function(bool) onChanged;
   final DateTime Function()? now;
@@ -94,8 +99,17 @@ class DeviceHeroDetailScreen extends StatefulWidget {
 class _DeviceHeroDetailScreenState extends State<DeviceHeroDetailScreen> {
   late bool isOn = widget.isOn;
   late final DateTime Function() now = widget.now ?? DateTime.now;
+  late final DeviceActivityStore activityStore = DeviceActivityStore(
+    widget.deviceId,
+  );
   bool commandInFlight = false;
   DateTime? lastActivatedAt;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadLastActivatedAt();
+  }
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -165,6 +179,23 @@ class _DeviceHeroDetailScreenState extends State<DeviceHeroDetailScreen> {
       isOn = next;
       if (next) lastActivatedAt = now();
     });
+    if (succeeded && next) {
+      try {
+        await activityStore.save(lastActivatedAt!);
+      } on Object {
+        // The device command succeeded; retain the live time if saving fails.
+      }
+    }
+  }
+
+  Future<void> _loadLastActivatedAt() async {
+    try {
+      final stored = await activityStore.load();
+      if (!mounted || stored == null || lastActivatedAt != null) return;
+      setState(() => lastActivatedAt = stored);
+    } on Object {
+      // Keep the empty time when local storage is unavailable.
+    }
   }
 }
 

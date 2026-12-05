@@ -93,6 +93,22 @@ class MainActivity : FlutterActivity() {
                         val value = preferences.getLong("pump_last_activated_at", -1L)
                         result.success(value.takeIf { it > 0L })
                     }
+                    "loadDeviceLastActivatedAt" -> {
+                        val deviceId = call.argument<String>("deviceId")
+                        if (deviceId !in setOf("clothesline", "tv")) {
+                            result.error(
+                                "INVALID_DEVICE_ACTIVITY",
+                                "A supported device ID is required",
+                                null,
+                            )
+                        } else {
+                            val value = preferences.getLong(
+                                "${deviceId}_last_activated_at",
+                                -1L,
+                            )
+                            result.success(value.takeIf { it > 0L })
+                        }
+                    }
                     "saveHost" -> {
                         val host = call.argument<String>("host")
                         if (host == null) {
@@ -150,6 +166,25 @@ class MainActivity : FlutterActivity() {
                         } else {
                             preferences.edit()
                                 .putLong("pump_last_activated_at", milliseconds)
+                                .apply()
+                            result.success(null)
+                        }
+                    }
+                    "saveDeviceLastActivatedAt" -> {
+                        val deviceId = call.argument<String>("deviceId")
+                        val milliseconds =
+                            call.argument<Number>("millisecondsSinceEpoch")?.toLong()
+                        if (deviceId !in setOf("clothesline", "tv") ||
+                            milliseconds == null || milliseconds <= 0L
+                        ) {
+                            result.error(
+                                "INVALID_DEVICE_ACTIVITY",
+                                "Device ID and activation timestamp are required",
+                                null,
+                            )
+                        } else {
+                            preferences.edit()
+                                .putLong("${deviceId}_last_activated_at", milliseconds)
                                 .apply()
                             result.success(null)
                         }
