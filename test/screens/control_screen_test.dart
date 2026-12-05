@@ -131,9 +131,12 @@ void main() {
       ),
     );
 
-    expect(find.text('Pompa Air'), findsOneWidget);
-    expect(find.text('Penarik Jemuran'), findsOneWidget);
-    expect(find.text('TV LCD'), findsOneWidget);
+    expect(find.text('Pompa'), findsOneWidget);
+    expect(find.text('Jemuran'), findsOneWidget);
+    expect(find.text('TV'), findsOneWidget);
+    expect(find.byKey(const ValueKey('Pompa-image')), findsOneWidget);
+    expect(find.byKey(const ValueKey('Jemuran-image')), findsOneWidget);
+    expect(find.byKey(const ValueKey('TV-image')), findsOneWidget);
     await tester.ensureVisible(
       find.byKey(const ValueKey('clothesline-toggle')),
     );

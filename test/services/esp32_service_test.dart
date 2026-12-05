@@ -85,6 +85,31 @@ void main() {
       throwsA(isA<Esp32Exception>()),
     );
   });
+
+  test('sends the configured gas threshold to the ESP32', () async {
+    Uri? captured;
+    final service = Esp32Service(
+      host: '192.168.1.10',
+      client: MockClient((request) async {
+        captured = request.url;
+        return http.Response('OK', 200);
+      }),
+    );
+
+    await service.setGasThreshold(875);
+
+    expect(captured?.path, '/config');
+    expect(captured?.queryParameters, {'gasThreshold': '875'});
+  });
+
+  test('rejects gas thresholds outside the ADC range', () async {
+    final service = Esp32Service(
+      client: MockClient((_) async => http.Response('OK', 200)),
+    );
+
+    expect(() => service.setGasThreshold(-1), throwsA(isA<Esp32Exception>()));
+    expect(() => service.setGasThreshold(4096), throwsA(isA<Esp32Exception>()));
+  });
 }
 
 String? _statusFor(List<Uri> requests, String room) => requests

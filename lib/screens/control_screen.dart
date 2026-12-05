@@ -711,8 +711,8 @@ class _ControlScreenState extends State<ControlScreen> {
                 final actuatorIndex = index - rooms.length;
                 if (actuatorIndex == 0) {
                   return _PanelActuatorCard(
-                    label: 'Pompa Air',
-                    icon: Icons.water_drop_rounded,
+                    label: 'Pompa',
+                    assetPath: 'assets/devices/pompa.png',
                     isOn: relayOn,
                     enabled: connected,
                     toggleKey: const ValueKey('pump-toggle'),
@@ -722,8 +722,8 @@ class _ControlScreenState extends State<ControlScreen> {
                 }
                 if (actuatorIndex == 1) {
                   return _PanelActuatorCard(
-                    label: 'Penarik Jemuran',
-                    icon: Icons.blinds_closed_rounded,
+                    label: 'Jemuran',
+                    assetPath: 'assets/devices/jemuran.png',
                     isOn: clotheslineOn,
                     enabled: connected,
                     toggleKey: const ValueKey('clothesline-toggle'),
@@ -731,8 +731,8 @@ class _ControlScreenState extends State<ControlScreen> {
                   );
                 }
                 return _PanelActuatorCard(
-                  label: 'TV LCD',
-                  icon: Icons.tv_rounded,
+                  label: 'TV',
+                  assetPath: 'assets/devices/tv.png',
                   isOn: tvOn,
                   enabled: connected,
                   toggleKey: const ValueKey('tv-toggle'),
@@ -928,7 +928,7 @@ class _PanelDeviceCard extends StatelessWidget {
 class _PanelActuatorCard extends StatelessWidget {
   const _PanelActuatorCard({
     required this.label,
-    required this.icon,
+    required this.assetPath,
     required this.isOn,
     required this.enabled,
     required this.toggleKey,
@@ -937,7 +937,7 @@ class _PanelActuatorCard extends StatelessWidget {
   });
 
   final String label;
-  final IconData icon;
+  final String assetPath;
   final bool isOn;
   final bool enabled;
   final Key toggleKey;
@@ -971,10 +971,15 @@ class _PanelActuatorCard extends StatelessWidget {
             ),
             Expanded(
               child: Center(
-                child: Icon(
-                  icon,
-                  size: 58,
-                  color: isOn ? context.space.active : context.space.inkMuted,
+                child: Opacity(
+                  opacity: isOn ? 1 : .72,
+                  child: Image.asset(
+                    assetPath,
+                    key: ValueKey('$label-image'),
+                    fit: BoxFit.contain,
+                    filterQuality: FilterQuality.high,
+                    semanticLabel: 'Gambar $label',
+                  ),
                 ),
               ),
             ),

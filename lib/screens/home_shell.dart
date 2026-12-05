@@ -63,6 +63,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   bool _tvOn = true;
   bool _buzzerEnabled = true;
   bool? _lastSyncedBuzzerEnabled;
+  int? _lastSyncedGasThreshold;
   bool _notificationsEnabled = true;
   bool _hasUnreadNotification = false;
   bool _pollInFlight = false;
@@ -407,6 +408,14 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
         _lastSyncedBuzzerEnabled = null;
       }
     }
+    if (_connected && _lastSyncedGasThreshold != _gasThreshold) {
+      try {
+        await widget.service.setGasThreshold(_gasThreshold);
+        _lastSyncedGasThreshold = _gasThreshold;
+      } catch (_) {
+        _lastSyncedGasThreshold = null;
+      }
+    }
   }
 
   Future<void> _toggleLight(RoomLight room, bool value) async {
@@ -489,6 +498,18 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
       _lastSyncedBuzzerEnabled = value;
     } catch (_) {
       _lastSyncedBuzzerEnabled = null;
+      if (mounted && _connected) _showFailure();
+    }
+  }
+
+  Future<void> _changeGasThreshold(int value) async {
+    setState(() => _gasThreshold = value);
+    unawaited(widget.appSettingsStore.saveGasThreshold(value));
+    try {
+      await widget.service.setGasThreshold(value);
+      _lastSyncedGasThreshold = value;
+    } catch (_) {
+      _lastSyncedGasThreshold = null;
       if (mounted && _connected) _showFailure();
     }
   }
@@ -755,10 +776,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
         notificationsEnabled: _notificationsEnabled,
         themeMode: widget.themeMode,
         onRefresh: _poll,
-        onThresholdChanged: (value) {
-          setState(() => _gasThreshold = value);
-          unawaited(widget.appSettingsStore.saveGasThreshold(value));
-        },
+        onThresholdChanged: (value) => unawaited(_changeGasThreshold(value)),
         onBuzzerChanged: (value) => unawaited(_changeBuzzerEnabled(value)),
         onNotificationsChanged: (value) => setState(() {
           _notificationsEnabled = value;

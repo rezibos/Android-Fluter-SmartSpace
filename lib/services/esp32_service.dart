@@ -103,6 +103,13 @@ class Esp32Service {
   Future<void> setTv(bool value) => setDevice('tv', value);
   Future<void> setBuzzerEnabled(bool value) => setDevice('buzzer', value);
 
+  Future<void> setGasThreshold(int value) {
+    if (value < 0 || value > 4095) {
+      throw const Esp32Exception('Ambang gas tidak valid.');
+    }
+    return _command('/config', {'gasThreshold': value.toString()});
+  }
+
   /// Pengirim request bersama untuk endpoint kontrol ESP32.
   /// Semua request dibatasi oleh [timeout] supaya UI tidak menunggu selamanya.
   Future<void> _command(String path, Map<String, String> query) async {

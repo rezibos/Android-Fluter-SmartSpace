@@ -58,10 +58,9 @@ const int SERVO_MAX_US = 2500;
 const int SERVO_STEP_DEGREES = 2;
 const unsigned long SERVO_STEP_INTERVAL = 20;
 
-// Buzzer aktif dengan input HIGH untuk bunyi.
 const uint8_t PIN_BUZZER = 17;
 const int AMBANG_HUJAN = 2500;
-const int AMBANG_GAS = 1000;
+int ambangGas = 1000;
 const unsigned long GAS_WARMUP_MS = 30000;
 
 // ==========================================
@@ -406,6 +405,10 @@ void handleGetSensor() {
 
   json += "\"buzzerEnabled\":";
   json += String(automation.buzzerEnabled() ? 1 : 0);
+  json += ",";
+
+  json += "\"gasThreshold\":";
+  json += String(ambangGas);
 
   json += "}";
 
@@ -619,6 +622,36 @@ void handleControlDevice() {
   server.send(200, "text/plain", "OK");
 }
 
+void handleConfig() {
+  sendCORS();
+  if (!server.hasArg("gasThreshold")) {
+    server.send(400, "text/plain", "Parameter gasThreshold tidak ditemukan");
+    return;
+  }
+
+  String thresholdArg = server.arg("gasThreshold");
+  if (thresholdArg.length() == 0) {
+    server.send(400, "text/plain", "Ambang gas tidak boleh kosong");
+    return;
+  }
+  for (size_t index = 0; index < thresholdArg.length(); index++) {
+    if (!isDigit(thresholdArg[index])) {
+      server.send(400, "text/plain", "Ambang gas tidak valid");
+      return;
+    }
+  }
+  int nextThreshold = thresholdArg.toInt();
+  if (nextThreshold < 0 || nextThreshold > 4095) {
+    server.send(400, "text/plain", "Ambang gas harus 0 sampai 4095");
+    return;
+  }
+
+  ambangGas = nextThreshold;
+  Serial.print("Ambang gas diperbarui: ");
+  Serial.println(ambangGas);
+  server.send(200, "text/plain", "OK");
+}
+
 // ==========================================
 // 12. TANGANI OPTIONS/CORS
 // ==========================================
@@ -719,7 +752,7 @@ void updateOLED() {
   oled.print(valGas);
 
   oled.println(
-    valGas > AMBANG_GAS
+    valGas > ambangGas
       ? " BAHAYA"
       : " AMAN"
   );
@@ -937,6 +970,12 @@ void setup() {
   );
 
   server.on(
+    "/config",
+    HTTP_GET,
+    handleConfig
+  );
+
+  server.on(
     "/sensor",
     HTTP_OPTIONS,
     handleOptions
@@ -956,6 +995,12 @@ void setup() {
 
   server.on(
     "/device",
+    HTTP_OPTIONS,
+    handleOptions
+  );
+
+  server.on(
+    "/config",
     HTTP_OPTIONS,
     handleOptions
   );
@@ -1042,7 +1087,7 @@ void loop() {
   if (hasSensorReading) {
     automation.update(
       valHujan < AMBANG_HUJAN,
-      millis() >= GAS_WARMUP_MS && valGas > AMBANG_GAS,
+      millis() >= GAS_WARMUP_MS && valGas > ambangGas,
       currentMillis
     );
   }

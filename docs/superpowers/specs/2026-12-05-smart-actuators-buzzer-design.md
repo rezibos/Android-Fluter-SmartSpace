@@ -31,17 +31,17 @@ Tindakan tidak diulang pada setiap pembacaan sensor selama hujan masih berlangsu
 
 ### Kebocoran Gas
 
-Gas dianggap berbahaya ketika nilainya melewati ambang yang dikonfigurasi aplikasi. Selama kondisi bahaya aktif, buzzer berbunyi panjang. Buzzer berhenti ketika nilai gas kembali aman atau pengguna mematikan buzzer dari Pengaturan.
+Gas dianggap berbahaya ketika nilainya melewati ambang yang dikonfigurasi aplikasi. Flutter mengirim ambang tersimpan ke endpoint `/config` saat terhubung dan setiap kali slider berubah. Selama kondisi bahaya aktif, buzzer berbunyi panjang. Buzzer berhenti ketika nilai gas kembali aman atau pengguna mematikan buzzer dari Pengaturan.
 
 Otomatisasi jemuran tetap berjalan ketika buzzer dinonaktifkan.
 
 ## Kontrol Manual Flutter
 
-Halaman utama menampilkan kontrol terpisah untuk:
+Halaman utama menampilkan kontrol bergambar terpisah untuk:
 
-- Pompa air.
-- Penarik jemuran.
-- TV LCD/OLED.
+- Pompa.
+- Jemuran.
+- TV.
 
 Kontrol pompa mengubah relay GPIO 13. Kontrol jemuran menggerakkan SG90 bertahap antara 0 dan 180 derajat melalui GPIO 12. Kontrol TV LCD mengirim perintah `SSD1306_DISPLAYOFF` atau `SSD1306_DISPLAYON`; OLED tetap mendapat daya dan komunikasi I2C tetap aktif.
 
@@ -78,6 +78,12 @@ Nama perangkat yang valid:
 Permintaan tanpa parameter, status selain `0` atau `1`, atau nama perangkat tidak dikenal menghasilkan HTTP 400. Permintaan valid menghasilkan HTTP 200 dengan respons `OK`.
 
 Endpoint lama `/relay?status=<0|1>` tetap dipertahankan sebagai alias kontrol pompa agar aplikasi atau pengujian lama tidak rusak.
+
+### Konfigurasi ambang gas
+
+`GET /config?gasThreshold=<0..4095>`
+
+Nilai yang valid langsung menggantikan ambang gas firmware. Nilai hilang, kosong, bukan angka, atau di luar rentang ADC menghasilkan HTTP 400. Ambang hujan tetap berada di firmware dan tidak dikonfigurasi dari Flutter.
 
 ## Aliran Data
 
