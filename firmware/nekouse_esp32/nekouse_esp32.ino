@@ -51,12 +51,7 @@ const int PIN_SOIL = 34;
 const int PIN_RAIN = 35;
 const int PIN_GAS  = 32;
 
-const int PIN_RELAY_POMPA = 13;
-const int PIN_SERVO_JEMURAN = 12;
-const int SERVO_MIN_US = 500;
-const int SERVO_MAX_US = 2500;
-const int SERVO_STEP_DEGREES = 2;
-const unsigned long SERVO_STEP_INTERVAL = 20;
+const int PIN_RELAY_POMPA = 12;
 
 // Buzzer aktif dengan input HIGH untuk bunyi.
 const uint8_t PIN_BUZZER = 17;
@@ -74,8 +69,6 @@ bool stateArt    = false;
 bool statePompa  = false;
 bool stateTv     = true;
 bool appliedTv   = true;
-int servoAngle = 0;
-unsigned long prevServoStepMillis = 0;
 ActuatorAutomation automation;
 
 int brightLampu3 = 200;
@@ -276,33 +269,6 @@ void updateHardware() {
       stateTv ? SSD1306_DISPLAYON : SSD1306_DISPLAYOFF
     );
     appliedTv = stateTv;
-  }
-}
-
-void writeServoAngle(int angle) {
-  const int pulseUs = map(
-    constrain(angle, 0, 180),
-    0,
-    180,
-    SERVO_MIN_US,
-    SERVO_MAX_US
-  );
-  const uint32_t duty =
-    (static_cast<uint32_t>(pulseUs) * 65535UL) / 20000UL;
-  ledcWrite(PIN_SERVO_JEMURAN, duty);
-}
-
-void updateServoClothesline(unsigned long currentMillis) {
-  if (currentMillis - prevServoStepMillis < SERVO_STEP_INTERVAL) return;
-  prevServoStepMillis = currentMillis;
-
-  const int targetAngle = automation.clotheslineOn() ? 180 : 0;
-  if (servoAngle < targetAngle) {
-    servoAngle = min(servoAngle + SERVO_STEP_DEGREES, targetAngle);
-    writeServoAngle(servoAngle);
-  } else if (servoAngle > targetAngle) {
-    servoAngle = max(servoAngle - SERVO_STEP_DEGREES, targetAngle);
-    writeServoAngle(servoAngle);
   }
 }
 
@@ -882,14 +848,6 @@ void setup() {
     8
   );
 
-  // Servo posisi: PWM 50 Hz, mulai dari posisi 0 derajat.
-  ledcAttach(
-    PIN_SERVO_JEMURAN,
-    50,
-    16
-  );
-  writeServoAngle(servoAngle);
-
   // Semua lampu dipastikan mati di awal
   semuaLampuMati();
 
@@ -1046,7 +1004,6 @@ void loop() {
       currentMillis
     );
   }
-  updateServoClothesline(currentMillis);
   updateHardware();
 
   const bool pendingHourSucceeded =
