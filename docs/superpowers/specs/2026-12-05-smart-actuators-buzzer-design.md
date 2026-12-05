@@ -11,7 +11,7 @@ Menambahkan kontrol pompa, penarik jemuran, OLED yang ditampilkan sebagai "TV LC
 | Perangkat | Pin ESP32 | Perilaku listrik |
 | --- | --- | --- |
 | Pompa | GPIO 13 | Relay active-low |
-| Penarik jemuran | Belum dipasang | Menunggu servo continuous yang sesuai |
+| Penarik jemuran | GPIO 12 | Servo SG90 posisi, bergerak bertahap 0–180 derajat |
 | Buzzer | GPIO 17 | Active-high |
 | OLED/TV LCD SDA | GPIO 21 | I2C |
 | OLED/TV LCD SCL | GPIO 22 | I2C |
@@ -43,7 +43,7 @@ Halaman utama menampilkan kontrol terpisah untuk:
 - Penarik jemuran.
 - TV LCD/OLED.
 
-Kontrol pompa mengubah relay GPIO 13. Status jemuran tetap tersedia di API dan Flutter, tetapi keluaran fisiknya ditunda sampai servo continuous dipasang. Kontrol TV LCD mengirim perintah `SSD1306_DISPLAYOFF` atau `SSD1306_DISPLAYON`; OLED tetap mendapat daya dan komunikasi I2C tetap aktif.
+Kontrol pompa mengubah relay GPIO 13. Kontrol jemuran menggerakkan SG90 bertahap antara 0 dan 180 derajat melalui GPIO 12. Kontrol TV LCD mengirim perintah `SSD1306_DISPLAYOFF` atau `SSD1306_DISPLAYON`; OLED tetap mendapat daya dan komunikasi I2C tetap aktif.
 
 Pengaturan buzzer yang sudah tersimpan di aplikasi akan disinkronkan ke ESP32 setelah koneksi tersedia. Perubahan sakelar juga langsung dikirim ke ESP32.
 
