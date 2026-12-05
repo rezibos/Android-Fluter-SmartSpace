@@ -10,13 +10,13 @@ Menambahkan kontrol pompa, penarik jemuran, OLED yang ditampilkan sebagai "TV LC
 
 | Perangkat | Pin ESP32 | Perilaku listrik |
 | --- | --- | --- |
-| Pompa | GPIO 12 | Relay active-low |
+| Pompa | GPIO 13 | Relay active-low |
 | Penarik jemuran | Belum dipasang | Menunggu servo continuous yang sesuai |
 | Buzzer | GPIO 17 | Active-high |
 | OLED/TV LCD SDA | GPIO 21 | I2C |
 | OLED/TV LCD SCL | GPIO 22 | I2C |
 
-GPIO 12 adalah pin strapping ESP32. Firmware langsung menulis relay ke kondisi mati saat boot, tetapi rangkaian fisik tetap perlu diuji agar modul relay tidak mengganggu proses boot.
+GPIO 13 digunakan untuk sinyal relay pompa dan langsung ditulis ke kondisi mati saat boot.
 
 ## Perilaku Otomatis
 
@@ -43,7 +43,7 @@ Halaman utama menampilkan kontrol terpisah untuk:
 - Penarik jemuran.
 - TV LCD/OLED.
 
-Kontrol pompa mengubah relay GPIO 12. Status jemuran tetap tersedia di API dan Flutter, tetapi keluaran fisiknya ditunda sampai servo continuous dipasang. Kontrol TV LCD mengirim perintah `SSD1306_DISPLAYOFF` atau `SSD1306_DISPLAYON`; OLED tetap mendapat daya dan komunikasi I2C tetap aktif.
+Kontrol pompa mengubah relay GPIO 13. Status jemuran tetap tersedia di API dan Flutter, tetapi keluaran fisiknya ditunda sampai servo continuous dipasang. Kontrol TV LCD mengirim perintah `SSD1306_DISPLAYOFF` atau `SSD1306_DISPLAYON`; OLED tetap mendapat daya dan komunikasi I2C tetap aktif.
 
 Pengaturan buzzer yang sudah tersimpan di aplikasi akan disinkronkan ke ESP32 setelah koneksi tersedia. Perubahan sakelar juga langsung dikirim ke ESP32.
 
@@ -139,7 +139,7 @@ Flutter memperluas:
 
 ### Perangkat fisik
 
-- Uji boot berulang dengan relay GPIO 12 terpasang.
+- Uji boot berulang dengan relay GPIO 13 terpasang.
 - Verifikasi polaritas kedua modul relay.
 - Verifikasi OLED mati dan hidup tanpa mengganggu pembacaan sensor.
 - Verifikasi pola buzzer hujan dan bunyi panjang gas.

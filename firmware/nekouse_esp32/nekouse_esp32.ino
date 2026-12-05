@@ -51,7 +51,7 @@ const int PIN_SOIL = 34;
 const int PIN_RAIN = 35;
 const int PIN_GAS  = 32;
 
-const int PIN_RELAY_POMPA = 12;
+const int PIN_RELAY_POMPA = 13;
 
 // Buzzer aktif dengan input HIGH untuk bunyi.
 const uint8_t PIN_BUZZER = 17;
