@@ -24,56 +24,68 @@ class DeviceHeroDetailScreen extends StatefulWidget {
   const DeviceHeroDetailScreen._({
     required this.title,
     required this.assetPath,
-    required this.description,
+    required this.readyMessage,
+    required this.activeMessage,
     required this.activateLabel,
     required this.deactivateLabel,
     required this.metricLabel,
     required this.metricValue,
+    required this.metricIcon,
     required this.isOn,
     required this.onChanged,
+    this.now,
   });
 
   factory DeviceHeroDetailScreen.clothesline({
     required bool isOn,
     required Future<bool> Function(bool) onChanged,
+    DateTime Function()? now,
   }) => DeviceHeroDetailScreen._(
     title: 'Jemuran',
     assetPath: 'assets/devices/jemuran.png',
-    description:
-        'Tarik jemuran dari ponsel atau biarkan sensor hujan bekerja otomatis.',
+    readyMessage: 'SIAP MENARIK JEMURAN',
+    activeMessage: 'JEMURAN SEDANG DITARIK',
     activateLabel: 'Aktifkan Jemuran',
     deactivateLabel: 'Kembalikan Jemuran',
     metricLabel: 'Mode otomatis',
     metricValue: 'Hujan aktif',
+    metricIcon: Icons.water_drop_outlined,
     isOn: isOn,
     onChanged: onChanged,
+    now: now,
   );
 
   factory DeviceHeroDetailScreen.tv({
     required bool isOn,
     required Future<bool> Function(bool) onChanged,
+    DateTime Function()? now,
   }) => DeviceHeroDetailScreen._(
     title: 'TV',
     assetPath: 'assets/devices/tv.png',
-    description:
-        'Hidupkan atau matikan layar OLED Smart Space langsung dari ponsel.',
+    readyMessage: 'SIAP MENYALAKAN LAYAR',
+    activeMessage: 'LAYAR SEDANG AKTIF',
     activateLabel: 'Hidupkan TV',
     deactivateLabel: 'Matikan TV',
     metricLabel: 'Koneksi layar',
     metricValue: 'OLED 0,96 inci',
+    metricIcon: Icons.tv_rounded,
     isOn: isOn,
     onChanged: onChanged,
+    now: now,
   );
 
   final String title;
   final String assetPath;
-  final String description;
+  final String readyMessage;
+  final String activeMessage;
   final String activateLabel;
   final String deactivateLabel;
   final String metricLabel;
   final String metricValue;
+  final IconData metricIcon;
   final bool isOn;
   final Future<bool> Function(bool) onChanged;
+  final DateTime Function()? now;
 
   @override
   State<DeviceHeroDetailScreen> createState() => _DeviceHeroDetailScreenState();
@@ -81,134 +93,66 @@ class DeviceHeroDetailScreen extends StatefulWidget {
 
 class _DeviceHeroDetailScreenState extends State<DeviceHeroDetailScreen> {
   late bool isOn = widget.isOn;
+  late final DateTime Function() now = widget.now ?? DateTime.now;
   bool commandInFlight = false;
-  String lastChanged = 'Belum pernah';
+  DateTime? lastActivatedAt;
 
   @override
   Widget build(BuildContext context) => Scaffold(
     body: SafeArea(
       child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(20, 10, 20, 28),
+        key: const ValueKey('device-detail-scroll'),
+        padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
         child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              children: [
-                IconButton(
-                  tooltip: 'Kembali',
-                  onPressed: () => Navigator.maybePop(context),
-                  icon: const Icon(Icons.arrow_back_rounded),
-                ),
-                const Spacer(),
-                Text(
-                  'NEKOUSE',
-                  style: TextStyle(
-                    color: context.space.active,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w900,
-                    letterSpacing: 2.5,
-                  ),
-                ),
-                const Spacer(),
-                const SizedBox(width: 48),
-              ],
-            ),
-            const SizedBox(height: 12),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
-              decoration: BoxDecoration(
-                color: isOn
-                    ? context.space.active.withValues(alpha: .12)
-                    : context.space.muted,
-                borderRadius: BorderRadius.circular(99),
-              ),
-              child: Text(
-                isOn ? 'Sedang aktif' : 'Siap digunakan',
-                style: TextStyle(
-                  color: isOn ? context.space.active : context.space.inkMuted,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-            ),
-            SizedBox(
-              height: 300,
-              child: AnimatedOpacity(
-                opacity: isOn ? 1 : .68,
-                duration: const Duration(milliseconds: 220),
-                child: Image.asset(
-                  widget.assetPath,
-                  fit: BoxFit.contain,
-                  semanticLabel: 'Gambar ${widget.title}',
-                ),
-              ),
-            ),
-            Text(
-              widget.title,
-              style: const TextStyle(
-                fontFamily: 'serif',
-                fontSize: 36,
-                fontWeight: FontWeight.w700,
-              ),
+            IconButton(
+              tooltip: 'Kembali',
+              onPressed: () => Navigator.maybePop(context),
+              padding: EdgeInsets.zero,
+              alignment: Alignment.centerLeft,
+              icon: const Icon(Icons.arrow_back_rounded),
             ),
             const SizedBox(height: 8),
             Text(
-              widget.description,
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                color: context.space.inkMuted,
-                fontSize: 13,
-                height: 1.5,
-              ),
+              widget.title,
+              style: const TextStyle(fontSize: 29, fontWeight: FontWeight.w800),
             ),
-            const SizedBox(height: 20),
-            SizedBox(
-              width: double.infinity,
-              height: 58,
-              child: FilledButton(
-                key: const ValueKey('device-hero-action'),
-                onPressed: commandInFlight ? null : _toggle,
-                style: FilledButton.styleFrom(
-                  backgroundColor: isOn
-                      ? context.space.surface
-                      : context.space.active,
-                  foregroundColor: isOn
-                      ? context.space.active
-                      : context.space.onActive,
-                  side: BorderSide(color: context.space.active),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(19),
-                  ),
-                ),
-                child: Text(
-                  isOn ? widget.deactivateLabel : widget.activateLabel,
-                  style: const TextStyle(fontWeight: FontWeight.w900),
-                ),
-              ),
+            const SizedBox(height: 26),
+            _DeviceControlHero(
+              title: widget.title,
+              assetPath: widget.assetPath,
+              statusMessage: isOn ? widget.activeMessage : widget.readyMessage,
+              activateLabel: widget.activateLabel,
+              deactivateLabel: widget.deactivateLabel,
+              isOn: isOn,
+              enabled: !commandInFlight,
+              onChanged: (_) => _toggle(),
             ),
-            const SizedBox(height: 16),
-            Row(
-              children: [
-                Expanded(
-                  child: _DeviceHeroMetric(
-                    label: widget.metricLabel,
-                    value: widget.metricValue,
-                    highlighted: true,
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: _DeviceHeroMetric(
-                    label: 'Terakhir berubah',
-                    value: lastChanged,
-                  ),
-                ),
-              ],
+            const SizedBox(height: 14),
+            _PumpMetricRow(
+              icon: widget.metricIcon,
+              label: widget.metricLabel.toUpperCase(),
+              value: widget.metricValue,
+            ),
+            const SizedBox(height: 10),
+            _PumpMetricRow(
+              icon: Icons.schedule_rounded,
+              label: 'AKTIF TERAKHIR',
+              value: _lastActivatedLabel,
             ),
           ],
         ),
       ),
     ),
   );
+
+  String get _lastActivatedLabel {
+    final value = lastActivatedAt;
+    if (value == null) return '--:--';
+    return '${value.hour.toString().padLeft(2, '0')}:'
+        '${value.minute.toString().padLeft(2, '0')}';
+  }
 
   Future<void> _toggle() async {
     final next = !isOn;
@@ -219,50 +163,123 @@ class _DeviceHeroDetailScreenState extends State<DeviceHeroDetailScreen> {
       commandInFlight = false;
       if (!succeeded) return;
       isOn = next;
-      lastChanged = 'Baru saja';
+      if (next) lastActivatedAt = now();
     });
   }
 }
 
-class _DeviceHeroMetric extends StatelessWidget {
-  const _DeviceHeroMetric({
-    required this.label,
-    required this.value,
-    this.highlighted = false,
+class _DeviceControlHero extends StatelessWidget {
+  const _DeviceControlHero({
+    required this.title,
+    required this.assetPath,
+    required this.statusMessage,
+    required this.activateLabel,
+    required this.deactivateLabel,
+    required this.isOn,
+    required this.enabled,
+    required this.onChanged,
   });
 
-  final String label;
-  final String value;
-  final bool highlighted;
+  final String title;
+  final String assetPath;
+  final String statusMessage;
+  final String activateLabel;
+  final String deactivateLabel;
+  final bool isOn;
+  final bool enabled;
+  final ValueChanged<bool> onChanged;
 
   @override
   Widget build(BuildContext context) => Container(
-    constraints: const BoxConstraints(minHeight: 92),
-    padding: const EdgeInsets.all(15),
+    key: const ValueKey('device-control-card'),
+    width: double.infinity,
+    padding: const EdgeInsets.fromLTRB(20, 22, 20, 20),
     decoration: BoxDecoration(
       color: context.space.surface,
       border: Border.all(color: context.space.border),
-      borderRadius: BorderRadius.circular(19),
+      borderRadius: BorderRadius.circular(28),
     ),
     child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          label.toUpperCase(),
-          style: TextStyle(
-            color: context.space.inkMuted,
-            fontSize: 10,
-            fontWeight: FontWeight.w800,
-            letterSpacing: .7,
+        AnimatedOpacity(
+          opacity: isOn ? 1 : .76,
+          duration: const Duration(milliseconds: 200),
+          child: SizedBox(
+            height: 210,
+            child: Image.asset(
+              assetPath,
+              fit: BoxFit.contain,
+              semanticLabel: 'Gambar $title',
+            ),
           ),
         ),
         const SizedBox(height: 8),
         Text(
-          value,
+          statusMessage,
+          textAlign: TextAlign.center,
           style: TextStyle(
-            color: highlighted ? context.space.active : context.space.ink,
-            fontSize: 14,
+            color: context.space.active,
+            fontSize: 10,
             fontWeight: FontWeight.w800,
+            letterSpacing: 1.2,
+          ),
+        ),
+        const SizedBox(height: 7),
+        Text(
+          '$title ${isOn ? 'Aktif' : 'Nonaktif'}',
+          style: const TextStyle(fontSize: 25, fontWeight: FontWeight.w800),
+        ),
+        const SizedBox(height: 22),
+        SizedBox(
+          width: double.infinity,
+          height: 58,
+          child: FilledButton.icon(
+            key: const ValueKey('device-hero-action'),
+            onPressed: enabled ? () => onChanged(!isOn) : null,
+            style: FilledButton.styleFrom(
+              backgroundColor: isOn
+                  ? context.space.muted
+                  : context.space.active,
+              foregroundColor: isOn
+                  ? context.space.ink
+                  : context.space.onActive,
+              disabledBackgroundColor: isOn
+                  ? context.space.muted
+                  : context.space.active,
+              disabledForegroundColor: isOn
+                  ? context.space.ink
+                  : context.space.onActive,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(18),
+                side: BorderSide(
+                  color: isOn ? context.space.border : context.space.active,
+                ),
+              ),
+              textStyle: const TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+            icon: enabled
+                ? Icon(
+                    isOn
+                        ? Icons.power_settings_new_rounded
+                        : Icons.play_arrow_rounded,
+                    size: 22,
+                  )
+                : SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2.4,
+                      color: isOn ? context.space.ink : context.space.onActive,
+                    ),
+                  ),
+            label: Text(
+              enabled
+                  ? (isOn ? deactivateLabel : activateLabel)
+                  : 'Memproses...',
+            ),
           ),
         ),
       ],
@@ -759,18 +776,8 @@ class _PumpDetailScreenState extends State<PumpDetailScreen> {
   String get _lastActivatedLabel {
     final value = lastActivatedAt;
     if (value == null) return '--:--';
-    final currentTime = now();
-    final time =
-        '${value.hour.toString().padLeft(2, '0')}:'
+    return '${value.hour.toString().padLeft(2, '0')}:'
         '${value.minute.toString().padLeft(2, '0')}';
-    if (value.year == currentTime.year &&
-        value.month == currentTime.month &&
-        value.day == currentTime.day) {
-      return time;
-    }
-    return '${value.day.toString().padLeft(2, '0')}/'
-        '${value.month.toString().padLeft(2, '0')}/'
-        '${value.year} $time';
   }
 
   Future<void> _loadLastActivatedAt() async {

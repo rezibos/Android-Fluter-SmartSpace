@@ -118,7 +118,7 @@ void main() {
     expect(find.text('09:07'), findsOneWidget);
   });
 
-  testWidgets('shows the date for an activation from an earlier day', (
+  testWidgets('shows only the time for an activation from an earlier day', (
     tester,
   ) async {
     await tester.pumpWidget(
@@ -130,7 +130,8 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('03/02/2024 14:05'), findsOneWidget);
+    expect(find.text('14:05'), findsOneWidget);
+    expect(find.textContaining('03/02/2024'), findsNothing);
   });
 
   testWidgets('active pump action keeps accessible contrast in orange theme', (
