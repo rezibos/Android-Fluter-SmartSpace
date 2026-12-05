@@ -53,8 +53,8 @@ const int PIN_GAS  = 32;
 
 const int PIN_RELAY_POMPA = 13;
 const int PIN_SERVO_JEMURAN = 12;
-const int SERVO_MIN_US = 500;
-const int SERVO_MAX_US = 2500;
+const int SERVO_STOP_US = 1500;
+const int SERVO_PULL_US = 2000;
 
 // Buzzer aktif dengan input HIGH untuk bunyi.
 const uint8_t PIN_BUZZER = 17;
@@ -266,8 +266,8 @@ void updateHardware() {
   );
   if (automation.clotheslineOn() != appliedClothesline) {
     const int pulseUs = automation.clotheslineOn()
-      ? SERVO_MAX_US
-      : SERVO_MIN_US;
+      ? SERVO_PULL_US
+      : SERVO_STOP_US;
     const uint32_t duty =
       (static_cast<uint32_t>(pulseUs) * 65535UL) / 20000UL;
     ledcWrite(PIN_SERVO_JEMURAN, duty);
@@ -861,14 +861,14 @@ void setup() {
     8
   );
 
-  // Servo jemuran: PWM 50 Hz, resolusi 16-bit, mulai dari posisi 0 derajat.
+  // Servo 360 derajat: PWM 50 Hz, mulai dalam kondisi berhenti.
   ledcAttach(
     PIN_SERVO_JEMURAN,
     50,
     16
   );
   const uint32_t servoInitialDuty =
-    (static_cast<uint32_t>(SERVO_MIN_US) * 65535UL) / 20000UL;
+    (static_cast<uint32_t>(SERVO_STOP_US) * 65535UL) / 20000UL;
   ledcWrite(PIN_SERVO_JEMURAN, servoInitialDuty);
 
   // Semua lampu dipastikan mati di awal
