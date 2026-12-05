@@ -52,7 +52,9 @@ const int PIN_RAIN = 35;
 const int PIN_GAS  = 32;
 
 const int PIN_RELAY_POMPA = 13;
-const int PIN_RELAY_JEMURAN = 12;
+const int PIN_SERVO_JEMURAN = 12;
+const int SERVO_MIN_US = 500;
+const int SERVO_MAX_US = 2500;
 
 // Buzzer aktif dengan input HIGH untuk bunyi.
 const uint8_t PIN_BUZZER = 17;
@@ -70,6 +72,7 @@ bool stateArt    = false;
 bool statePompa  = false;
 bool stateTv     = true;
 bool appliedTv   = true;
+bool appliedClothesline = false;
 ActuatorAutomation automation;
 
 int brightLampu3 = 200;
@@ -256,15 +259,20 @@ void updateHardware() {
     stateArt ? brightArt : 0
   );
 
-  // Kedua relay active-low.
+  // Relay pompa active-low.
   digitalWrite(
     PIN_RELAY_POMPA,
     statePompa ? LOW : HIGH
   );
-  digitalWrite(
-    PIN_RELAY_JEMURAN,
-    automation.clotheslineOn() ? LOW : HIGH
-  );
+  if (automation.clotheslineOn() != appliedClothesline) {
+    const int pulseUs = automation.clotheslineOn()
+      ? SERVO_MAX_US
+      : SERVO_MIN_US;
+    const uint32_t duty =
+      (static_cast<uint32_t>(pulseUs) * 65535UL) / 20000UL;
+    ledcWrite(PIN_SERVO_JEMURAN, duty);
+    appliedClothesline = automation.clotheslineOn();
+  }
   digitalWrite(
     PIN_BUZZER,
     automation.buzzerOn() ? HIGH : LOW
@@ -796,11 +804,9 @@ void setup() {
   pinMode(PIN_KAMAR, OUTPUT);
   digitalWrite(PIN_KAMAR, HIGH);
 
-  // Relay active-low: HIGH = mati
+  // Relay pompa active-low: HIGH = mati.
   pinMode(PIN_RELAY_POMPA, OUTPUT);
   digitalWrite(PIN_RELAY_POMPA, HIGH);
-  pinMode(PIN_RELAY_JEMURAN, OUTPUT);
-  digitalWrite(PIN_RELAY_JEMURAN, HIGH);
   pinMode(PIN_BUZZER, OUTPUT);
   digitalWrite(PIN_BUZZER, LOW);
 
@@ -854,6 +860,16 @@ void setup() {
     5000,
     8
   );
+
+  // Servo jemuran: PWM 50 Hz, resolusi 16-bit, mulai dari posisi 0 derajat.
+  ledcAttach(
+    PIN_SERVO_JEMURAN,
+    50,
+    16
+  );
+  const uint32_t servoInitialDuty =
+    (static_cast<uint32_t>(SERVO_MIN_US) * 65535UL) / 20000UL;
+  ledcWrite(PIN_SERVO_JEMURAN, servoInitialDuty);
 
   // Semua lampu dipastikan mati di awal
   semuaLampuMati();
