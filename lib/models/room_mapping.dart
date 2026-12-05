@@ -13,9 +13,10 @@ String uiRoomFor(String esp32Room) => switch (esp32Room) {
   _ => esp32Room,
 };
 
-/// Semua endpoint memakai status logis. Polaritas active-low Lampu Kamar
-/// ditangani langsung oleh firmware ketika menulis PWM ke GPIO.
-bool esp32LightStatusFor(String uiRoom, bool isOn) => isOn;
+/// Kanal Kamar memakai status listrik terbalik: 0 hidup dan 1 mati.
+bool esp32LightStatusFor(String uiRoom, bool isOn) =>
+    uiRoom == 'kamar' ? !isOn : isOn;
 
-/// Status sensor dari firmware juga sudah berupa status logis perangkat.
-bool uiLightStatusFor(String uiRoom, bool esp32Status) => esp32Status;
+/// Membalik status listrik Kamar kembali menjadi status logis untuk UI.
+bool uiLightStatusFor(String uiRoom, bool esp32Status) =>
+    uiRoom == 'kamar' ? !esp32Status : esp32Status;

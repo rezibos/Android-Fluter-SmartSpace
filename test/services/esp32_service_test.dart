@@ -4,7 +4,7 @@ import 'package:http/testing.dart';
 import 'package:witdget/services/esp32_service.dart';
 
 void main() {
-  test('turning all lights on sends logical status for every room', () async {
+  test('turning all lights on sends inverted bedroom status', () async {
     final requests = <Uri>[];
     final service = Esp32Service(
       host: '192.168.1.10',
@@ -17,7 +17,7 @@ void main() {
     await service.setAllLights(true, 80);
 
     expect(requests, hasLength(5));
-    expect(_statusFor(requests, 'kamar'), '1');
+    expect(_statusFor(requests, 'kamar'), '0');
     expect(_statusFor(requests, 'tengah'), '1');
     expect(_statusFor(requests, 'dapur'), '1');
     expect(_statusFor(requests, 'depan'), '1');
@@ -28,7 +28,7 @@ void main() {
     );
   });
 
-  test('turning all lights off sends logical status for every room', () async {
+  test('turning all lights off sends inverted bedroom status', () async {
     final requests = <Uri>[];
     final service = Esp32Service(
       host: '192.168.1.10',
@@ -40,7 +40,7 @@ void main() {
 
     await service.setAllLights(false, 80);
 
-    expect(_statusFor(requests, 'kamar'), '0');
+    expect(_statusFor(requests, 'kamar'), '1');
     expect(_statusFor(requests, 'tengah'), '0');
     expect(_statusFor(requests, 'dapur'), '0');
     expect(_statusFor(requests, 'depan'), '0');

@@ -19,18 +19,15 @@ void main() {
     expect(uiRoomFor('art'), 'art');
   });
 
-  test(
-    'keeps logical bedroom status while firmware handles active-low PWM',
-    () {
-      expect(esp32LightStatusFor('kamar', true), isTrue);
-      expect(esp32LightStatusFor('kamar', false), isFalse);
-      expect(uiLightStatusFor('kamar', false), isFalse);
-      expect(uiLightStatusFor('kamar', true), isTrue);
+  test('inverts the bedroom status in both directions', () {
+    expect(esp32LightStatusFor('kamar', true), isFalse);
+    expect(esp32LightStatusFor('kamar', false), isTrue);
+    expect(uiLightStatusFor('kamar', false), isTrue);
+    expect(uiLightStatusFor('kamar', true), isFalse);
 
-      expect(esp32LightStatusFor('depan', true), isTrue);
-      expect(uiLightStatusFor('depan', true), isTrue);
-      expect(esp32LightStatusFor('art', true), isTrue);
-      expect(uiLightStatusFor('art', true), isTrue);
-    },
-  );
+    expect(esp32LightStatusFor('depan', true), isTrue);
+    expect(uiLightStatusFor('depan', true), isTrue);
+    expect(esp32LightStatusFor('art', true), isTrue);
+    expect(uiLightStatusFor('art', true), isTrue);
+  });
 }

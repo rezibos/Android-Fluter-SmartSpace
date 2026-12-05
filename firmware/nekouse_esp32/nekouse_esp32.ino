@@ -11,6 +11,7 @@
 #include "EnergyStateStore.h"
 #include "FirebaseTelemetry.h"
 #include "ActuatorAutomation.h"
+#include "BedroomLightOutput.h"
 #include "secrets.h"
 
 // ==========================================
@@ -38,7 +39,7 @@ Adafruit_SSD1306 oled(
   -1
 );
 
-// Lampu Kamar menggunakan PWM active-low.
+// Lampu Kamar: status 0 = hidup, status 1 = mati; duty PWM tetap normal.
 const int PIN_KAMAR  = 2;
 
 // Lampu lainnya menggunakan PWM
@@ -66,7 +67,7 @@ const unsigned long GAS_WARMUP_MS = 30000;
 // ==========================================
 // 3. STATUS PERANGKAT
 // ==========================================
-bool stateKamar  = false;
+bool stateKamar  = true;
 bool stateLampu3 = false;
 bool stateLampu4 = false;
 bool stateLampu5 = false;
@@ -123,7 +124,7 @@ const unsigned long ENERGY_CHECKPOINT_INTERVAL = 300000;
 
 EnergyInputs currentEnergyInputs() {
   EnergyInputs inputs{};
-  inputs.kamar = stateKamar;
+  inputs.kamar = !stateKamar;
   inputs.tengah = stateLampu3;
   inputs.dapur = stateLampu4;
   inputs.depan = stateLampu5;
@@ -232,10 +233,10 @@ unsigned long ipStartMillis = 0;
 // 7. UPDATE HARDWARE
 // ==========================================
 void updateHardware() {
-  // PWM Kamar active-low: 255 = mati, nilai lebih kecil = lebih terang.
+  // Status Kamar terbalik, tetapi duty PWM mengikuti tingkat cahaya langsung.
   ledcWrite(
     PIN_KAMAR,
-    stateKamar ? 255 - brightKamar : 255
+    bedroomPwmDuty(stateKamar, brightKamar)
   );
 
   // Lampu lain active-high menggunakan PWM
@@ -307,7 +308,7 @@ void updateServoClothesline(unsigned long currentMillis) {
 // 7b. MATIKAN SEMUA LAMPU
 // ==========================================
 void semuaLampuMati() {
-  stateKamar  = false;
+  stateKamar  = true;
   stateLampu3 = false;
   stateLampu4 = false;
   stateLampu5 = false;
@@ -465,7 +466,7 @@ void handleControlLampu() {
 
     Serial.print("Perintah KAMAR: ");
     Serial.println(
-      stateKamar ? "NYALA" : "MATI"
+      !stateKamar ? "NYALA" : "MATI"
     );
   }
 
@@ -510,7 +511,7 @@ void handleControlLampu() {
   }
 
   else if (ruang == "semua") {
-    stateKamar  = status;
+    stateKamar  = !status;
     stateLampu3 = status;
     stateLampu4 = status;
     stateLampu5 = status;
@@ -772,7 +773,7 @@ void printSerialStatus() {
 
   Serial.print(" | Kamar: ");
   Serial.print(
-    stateKamar ? "NYALA" : "MATI"
+    !stateKamar ? "NYALA" : "MATI"
   );
 
   Serial.print(" | Tengah: ");
@@ -1203,7 +1204,7 @@ void loop() {
         timestampMs,
       };
       const ActuatorState actuators{
-        stateKamar,
+        !stateKamar,
         stateLampu3,
         stateLampu4,
         stateLampu5,
