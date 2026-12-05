@@ -13,10 +13,8 @@ String uiRoomFor(String esp32Room) => switch (esp32Room) {
   _ => esp32Room,
 };
 
-/// Kanal Kamar memakai status listrik terbalik: 0 hidup dan 1 mati.
-bool esp32LightStatusFor(String uiRoom, bool isOn) =>
-    uiRoom == 'kamar' ? !isOn : isOn;
+/// Semua kanal memakai status logis yang sama: 1 hidup dan 0 mati.
+bool esp32LightStatusFor(String uiRoom, bool isOn) => isOn;
 
-/// Membalik status listrik Kamar kembali menjadi status logis untuk UI.
-bool uiLightStatusFor(String uiRoom, bool esp32Status) =>
-    uiRoom == 'kamar' ? !esp32Status : esp32Status;
+/// Status dari firmware dapat langsung digunakan oleh UI.
+bool uiLightStatusFor(String uiRoom, bool esp32Status) => esp32Status;

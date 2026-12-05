@@ -39,7 +39,7 @@ Adafruit_SSD1306 oled(
   -1
 );
 
-// Lampu Kamar: status 0 = hidup, status 1 = mati; duty PWM tetap normal.
+// Lampu Kamar sama seperti lampu lain: status 1 = hidup, status 0 = mati.
 const int PIN_KAMAR  = 2;
 
 // Lampu lainnya menggunakan PWM
@@ -67,7 +67,7 @@ const unsigned long GAS_WARMUP_MS = 30000;
 // ==========================================
 // 3. STATUS PERANGKAT
 // ==========================================
-bool stateKamar  = true;
+bool stateKamar  = false;
 bool stateLampu3 = false;
 bool stateLampu4 = false;
 bool stateLampu5 = false;
@@ -124,7 +124,7 @@ const unsigned long ENERGY_CHECKPOINT_INTERVAL = 300000;
 
 EnergyInputs currentEnergyInputs() {
   EnergyInputs inputs{};
-  inputs.kamar = !stateKamar;
+  inputs.kamar = stateKamar;
   inputs.tengah = stateLampu3;
   inputs.dapur = stateLampu4;
   inputs.depan = stateLampu5;
@@ -233,7 +233,7 @@ unsigned long ipStartMillis = 0;
 // 7. UPDATE HARDWARE
 // ==========================================
 void updateHardware() {
-  // Status Kamar terbalik, tetapi duty PWM mengikuti tingkat cahaya langsung.
+  // Status dan duty PWM Kamar sama seperti lampu lainnya.
   ledcWrite(
     PIN_KAMAR,
     bedroomPwmDuty(stateKamar, brightKamar)
@@ -308,7 +308,7 @@ void updateServoClothesline(unsigned long currentMillis) {
 // 7b. MATIKAN SEMUA LAMPU
 // ==========================================
 void semuaLampuMati() {
-  stateKamar  = true;
+  stateKamar  = false;
   stateLampu3 = false;
   stateLampu4 = false;
   stateLampu5 = false;
@@ -486,7 +486,7 @@ void handleControlLampu() {
 
     Serial.print("Perintah KAMAR: ");
     Serial.println(
-      !stateKamar ? "NYALA" : "MATI"
+      stateKamar ? "NYALA" : "MATI"
     );
   }
 
@@ -531,7 +531,7 @@ void handleControlLampu() {
   }
 
   else if (ruang == "semua") {
-    stateKamar  = !status;
+    stateKamar  = status;
     stateLampu3 = status;
     stateLampu4 = status;
     stateLampu5 = status;
@@ -793,7 +793,7 @@ void printSerialStatus() {
 
   Serial.print(" | Kamar: ");
   Serial.print(
-    !stateKamar ? "NYALA" : "MATI"
+    stateKamar ? "NYALA" : "MATI"
   );
 
   Serial.print(" | Tengah: ");
@@ -875,9 +875,9 @@ void setup() {
    * Serial, OLED, dan WiFi diinisialisasi.
    */
 
-  // Lampu Kamar active-low: HIGH = mati
+  // Lampu Kamar sama seperti lampu lain: LOW = mati saat boot.
   pinMode(PIN_KAMAR, OUTPUT);
-  digitalWrite(PIN_KAMAR, HIGH);
+  digitalWrite(PIN_KAMAR, LOW);
 
   // Relay pompa active-low: HIGH = mati.
   pinMode(PIN_RELAY_POMPA, OUTPUT);
@@ -911,7 +911,7 @@ void setup() {
     oled.display();
   }
 
-  // Lampu Kamar memakai PWM active-low.
+  // Lampu Kamar memakai PWM active-high seperti lampu lainnya.
   ledcAttach(
     PIN_KAMAR,
     5000,
@@ -1224,7 +1224,7 @@ void loop() {
         timestampMs,
       };
       const ActuatorState actuators{
-        !stateKamar,
+        stateKamar,
         stateLampu3,
         stateLampu4,
         stateLampu5,

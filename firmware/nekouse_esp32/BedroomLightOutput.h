@@ -2,8 +2,8 @@
 
 #include <stdint.h>
 
-// Status listrik Kamar terbalik (false = hidup, true = mati), sedangkan duty
-// PWM mengikuti persentase cahaya secara langsung (0 = gelap, 255 = terang).
-inline uint8_t bedroomPwmDuty(bool rawOffStatus, uint8_t brightnessDuty) {
-  return rawOffStatus ? 0 : brightnessDuty;
+// Sama seperti lampu lain: false = mati, true = hidup. Duty mengikuti
+// persentase cahaya secara langsung (0 = gelap, 255 = terang).
+inline uint8_t bedroomPwmDuty(bool isOn, uint8_t brightnessDuty) {
+  return isOn ? brightnessDuty : 0;
 }

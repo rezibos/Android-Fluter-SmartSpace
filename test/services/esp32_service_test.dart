@@ -27,7 +27,7 @@ void main() {
       expect(requests, hasLength(1));
       expect(requests.single.queryParameters, {
         'ruang': 'kamar',
-        'status': '0',
+        'status': '1',
         'bright': '10',
       });
 
@@ -36,11 +36,11 @@ void main() {
       await offCommand;
 
       expect(requests, hasLength(2));
-      expect(requests.last.queryParameters['status'], '1');
+      expect(requests.last.queryParameters['status'], '0');
     },
   );
 
-  test('turning all lights on sends inverted bedroom status', () async {
+  test('turning all lights on sends status one for every room', () async {
     final requests = <Uri>[];
     final service = Esp32Service(
       host: '192.168.1.10',
@@ -53,7 +53,7 @@ void main() {
     await service.setAllLights(true, 80);
 
     expect(requests, hasLength(5));
-    expect(_statusFor(requests, 'kamar'), '0');
+    expect(_statusFor(requests, 'kamar'), '1');
     expect(_statusFor(requests, 'tengah'), '1');
     expect(_statusFor(requests, 'dapur'), '1');
     expect(_statusFor(requests, 'depan'), '1');
@@ -64,7 +64,7 @@ void main() {
     );
   });
 
-  test('turning all lights off sends inverted bedroom status', () async {
+  test('turning all lights off sends status zero for every room', () async {
     final requests = <Uri>[];
     final service = Esp32Service(
       host: '192.168.1.10',
@@ -76,7 +76,7 @@ void main() {
 
     await service.setAllLights(false, 80);
 
-    expect(_statusFor(requests, 'kamar'), '1');
+    expect(_statusFor(requests, 'kamar'), '0');
     expect(_statusFor(requests, 'tengah'), '0');
     expect(_statusFor(requests, 'dapur'), '0');
     expect(_statusFor(requests, 'depan'), '0');

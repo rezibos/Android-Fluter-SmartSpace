@@ -30,7 +30,7 @@ void main() {
     expect(snapshot.isRaining, isTrue);
     expect(snapshot.isGasDanger(400), isTrue);
     expect(snapshot.soilState, SoilState.dry);
-    expect(snapshot.lightStates['kamar'], isFalse);
+    expect(snapshot.lightStates['kamar'], isTrue);
     expect(snapshot.lightStates['tengah'], isTrue);
     expect(snapshot.lightStates['dapur'], isFalse);
     expect(snapshot.lightStates['art'], isTrue);
@@ -85,7 +85,7 @@ void main() {
       snapshot.recordedAt,
       DateTime.fromMillisecondsSinceEpoch(1790000000000),
     );
-    expect(snapshot.lightStates['kamar'], isFalse);
+    expect(snapshot.lightStates['kamar'], isTrue);
     expect(snapshot.lightStates['tengah'], isTrue);
     expect(snapshot.relayOn, isTrue);
   });
