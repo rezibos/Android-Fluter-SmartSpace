@@ -64,8 +64,8 @@ class Esp32Service {
 
   /// Mengirim perintah hidup/mati dan brightness ke endpoint `/lampu`.
   ///
-  /// [room] berasal dari ID ruangan Flutter. Mapping kanal dan polaritas
-  /// khusus perangkat diselesaikan sebelum request dikirim ke ESP32.
+  /// [room] berasal dari ID ruangan Flutter. Mapping kanal diselesaikan sebelum
+  /// request dikirim, sedangkan polaritas pin ditangani oleh firmware ESP32.
   Future<void> setLight(String room, bool isOn, int brightness) async {
     const rooms = {'kamar', 'tengah', 'dapur', 'depan', 'art'};
     if (!rooms.contains(room)) {

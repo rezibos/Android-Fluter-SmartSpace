@@ -38,7 +38,7 @@ Adafruit_SSD1306 oled(
   -1
 );
 
-// Lampu Kamar active-low dan menggunakan digital output
+// Lampu Kamar menggunakan PWM active-low.
 const int PIN_KAMAR  = 2;
 
 // Lampu lainnya menggunakan PWM
@@ -78,6 +78,7 @@ int servoAngle = 0;
 unsigned long prevServoStepMillis = 0;
 ActuatorAutomation automation;
 
+int brightKamar  = 200;
 int brightLampu3 = 200;
 int brightLampu4 = 200;
 int brightLampu5 = 200;
@@ -231,14 +232,10 @@ unsigned long ipStartMillis = 0;
 // 7. UPDATE HARDWARE
 // ==========================================
 void updateHardware() {
-  /*
-   * Lampu Kamar active-low:
-   * LOW  = menyala
-   * HIGH = mati
-   */
-  digitalWrite(
+  // PWM Kamar active-low: 255 = mati, nilai lebih kecil = lebih terang.
+  ledcWrite(
     PIN_KAMAR,
-    stateKamar ? LOW : HIGH
+    stateKamar ? 255 - brightKamar : 255
   );
 
   // Lampu lain active-high menggunakan PWM
@@ -464,6 +461,7 @@ void handleControlLampu() {
 
   if (ruang == "kamar") {
     stateKamar = status;
+    brightKamar = duty;
 
     Serial.print("Perintah KAMAR: ");
     Serial.println(
@@ -518,6 +516,7 @@ void handleControlLampu() {
     stateLampu5 = status;
     stateArt    = status;
 
+    brightKamar  = duty;
     brightLampu3 = duty;
     brightLampu4 = duty;
     brightLampu5 = duty;
@@ -891,7 +890,14 @@ void setup() {
     oled.display();
   }
 
-  // PWM hanya untuk lampu lainnya
+  // Lampu Kamar memakai PWM active-low.
+  ledcAttach(
+    PIN_KAMAR,
+    5000,
+    8
+  );
+
+  // Lampu lainnya memakai PWM active-high.
   ledcAttach(
     PIN_LAMPU3,
     5000,

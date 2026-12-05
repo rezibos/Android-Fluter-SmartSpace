@@ -13,12 +13,9 @@ String uiRoomFor(String esp32Room) => switch (esp32Room) {
   _ => esp32Room,
 };
 
-/// Lampu Kamar memakai polaritas terbalik, sehingga status perintah yang
-/// dikirim ke firmware harus dibalik. Lampu lain memakai status normal.
-bool esp32LightStatusFor(String uiRoom, bool isOn) =>
-    uiRoom == 'kamar' ? !isOn : isOn;
+/// Semua endpoint memakai status logis. Polaritas active-low Lampu Kamar
+/// ditangani langsung oleh firmware ketika menulis PWM ke GPIO.
+bool esp32LightStatusFor(String uiRoom, bool isOn) => isOn;
 
-/// Membalik kembali status Kamar dari ESP32 agar sakelar Flutter menampilkan
-/// kondisi fisik lampu, bukan nilai listrik mentah dari pin.
-bool uiLightStatusFor(String uiRoom, bool esp32Status) =>
-    uiRoom == 'kamar' ? !esp32Status : esp32Status;
+/// Status sensor dari firmware juga sudah berupa status logis perangkat.
+bool uiLightStatusFor(String uiRoom, bool esp32Status) => esp32Status;

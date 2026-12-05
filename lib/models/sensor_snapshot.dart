@@ -42,7 +42,7 @@ class SensorSnapshot {
       rain: number('hujan').round(),
       gas: number('gas').round(),
       lightStates: {
-        // ID dan polaritas diterjemahkan agar status kartu sesuai lampu fisik.
+        // ID kanal diterjemahkan; firmware sudah mengirim status logis lampu.
         for (final room in const ['kamar', 'tengah', 'dapur', 'depan', 'art'])
           uiRoomFor(room): json.containsKey(room)
               ? uiLightStatusFor(uiRoomFor(room), state(room))
