@@ -17,6 +17,10 @@ class SensorSnapshot {
     required this.gas,
     required this.lightStates,
     required this.relayOn,
+    this.pumpOn = false,
+    this.clotheslineOn = false,
+    this.tvOn = true,
+    this.buzzerEnabled = true,
     this.recordedAt,
     this.availableSensorKeys = const {'suhu', 'udara', 'tanah', 'hujan', 'gas'},
   });
@@ -40,9 +44,17 @@ class SensorSnapshot {
       lightStates: {
         // ID dan polaritas diterjemahkan agar status kartu sesuai lampu fisik.
         for (final room in const ['kamar', 'tengah', 'dapur', 'depan', 'art'])
-          uiRoomFor(room): uiLightStatusFor(uiRoomFor(room), state(room)),
+          uiRoomFor(room): json.containsKey(room)
+              ? uiLightStatusFor(uiRoomFor(room), state(room))
+              : false,
       },
       relayOn: state('relay'),
+      pumpOn: json.containsKey('pompa') ? state('pompa') : state('relay'),
+      clotheslineOn: state('jemuran'),
+      tvOn: json.containsKey('tv') ? state('tv') : true,
+      buzzerEnabled: json.containsKey('buzzerEnabled')
+          ? state('buzzerEnabled')
+          : true,
       recordedAt: timestamp == null
           ? null
           : DateTime.fromMillisecondsSinceEpoch(timestamp),
@@ -60,6 +72,10 @@ class SensorSnapshot {
   final int gas;
   final Map<String, bool> lightStates;
   final bool relayOn;
+  final bool pumpOn;
+  final bool clotheslineOn;
+  final bool tvOn;
+  final bool buzzerEnabled;
   final DateTime? recordedAt;
   final Set<String> availableSensorKeys;
 
@@ -71,6 +87,10 @@ class SensorSnapshot {
     gas: gas,
     lightStates: lightStates,
     relayOn: relayOn,
+    pumpOn: pumpOn,
+    clotheslineOn: clotheslineOn,
+    tvOn: tvOn,
+    buzzerEnabled: buzzerEnabled,
     recordedAt: value,
     availableSensorKeys: availableSensorKeys,
   );

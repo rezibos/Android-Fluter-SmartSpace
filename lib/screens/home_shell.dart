@@ -59,7 +59,10 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   int _gasThreshold = 400;
   bool _connected = false;
   bool _relayOn = false;
+  bool _clotheslineOn = false;
+  bool _tvOn = true;
   bool _buzzerEnabled = true;
+  bool? _lastSyncedBuzzerEnabled;
   bool _notificationsEnabled = true;
   bool _hasUnreadNotification = false;
   bool _pollInFlight = false;
@@ -375,7 +378,9 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
         }, recordedAt);
         _snapshot = data;
         _connected = true;
-        _relayOn = data.relayOn;
+        _relayOn = data.pumpOn;
+        _clotheslineOn = data.clotheslineOn;
+        _tvOn = data.tvOn;
         _lastUpdated = recordedAt;
         _rooms = _rooms
             .map(
@@ -393,6 +398,14 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
       }
     } finally {
       _pollInFlight = false;
+    }
+    if (_connected && _lastSyncedBuzzerEnabled != _buzzerEnabled) {
+      try {
+        await widget.service.setBuzzerEnabled(_buzzerEnabled);
+        _lastSyncedBuzzerEnabled = _buzzerEnabled;
+      } catch (_) {
+        _lastSyncedBuzzerEnabled = null;
+      }
     }
   }
 
@@ -441,6 +454,42 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
       setState(() => _relayOn = previous);
       _showFailure();
       return false;
+    }
+  }
+
+  Future<void> _toggleClothesline(bool value) async {
+    final previous = _clotheslineOn;
+    setState(() => _clotheslineOn = value);
+    try {
+      await widget.service.setClothesline(value);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _clotheslineOn = previous);
+      _showFailure();
+    }
+  }
+
+  Future<void> _toggleTv(bool value) async {
+    final previous = _tvOn;
+    setState(() => _tvOn = value);
+    try {
+      await widget.service.setTv(value);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _tvOn = previous);
+      _showFailure();
+    }
+  }
+
+  Future<void> _changeBuzzerEnabled(bool value) async {
+    setState(() => _buzzerEnabled = value);
+    unawaited(widget.appSettingsStore.saveBuzzerEnabled(value));
+    try {
+      await widget.service.setBuzzerEnabled(value);
+      _lastSyncedBuzzerEnabled = value;
+    } catch (_) {
+      _lastSyncedBuzzerEnabled = null;
+      if (mounted && _connected) _showFailure();
     }
   }
 
@@ -654,9 +703,13 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
         gasThreshold: _gasThreshold,
         hasUnreadNotification: _hasUnreadNotification,
         relayOn: displayRelayOn,
+        clotheslineOn: _connected && _clotheslineOn,
+        tvOn: _connected && _tvOn,
         onLightToggle: _toggleLight,
         onAllLights: _setAllLights,
         onRelayToggle: _toggleRelay,
+        onClotheslineToggle: _toggleClothesline,
+        onTvToggle: _toggleTv,
         onLightTap: _openLight,
         onPumpTap: _openPump,
         onNotificationsTap: _openNotifications,
@@ -706,10 +759,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
           setState(() => _gasThreshold = value);
           unawaited(widget.appSettingsStore.saveGasThreshold(value));
         },
-        onBuzzerChanged: (value) {
-          setState(() => _buzzerEnabled = value);
-          unawaited(widget.appSettingsStore.saveBuzzerEnabled(value));
-        },
+        onBuzzerChanged: (value) => unawaited(_changeBuzzerEnabled(value)),
         onNotificationsChanged: (value) => setState(() {
           _notificationsEnabled = value;
           if (!value) _hasUnreadNotification = false;

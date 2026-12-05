@@ -116,6 +116,33 @@ void main() {
     expect(find.textContaining('REZI_BATAM'), findsOneWidget);
     expect(find.textContaining('WILLY'), findsNothing);
   });
+
+  testWidgets('shows and controls pump clothesline and TV LCD', (tester) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final clotheslineValues = <bool>[];
+    final tvValues = <bool>[];
+    await tester.pumpWidget(
+      _app(
+        onClotheslineToggle: clotheslineValues.add,
+        onTvToggle: tvValues.add,
+      ),
+    );
+
+    expect(find.text('Pompa Air'), findsOneWidget);
+    expect(find.text('Penarik Jemuran'), findsOneWidget);
+    expect(find.text('TV LCD'), findsOneWidget);
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('clothesline-toggle')),
+    );
+    await tester.tap(find.byKey(const ValueKey('clothesline-toggle')));
+    await tester.tap(find.byKey(const ValueKey('tv-toggle')));
+
+    expect(clotheslineValues, [true]);
+    expect(tvValues, [false]);
+  });
 }
 
 Widget _app({
@@ -124,6 +151,8 @@ Widget _app({
   bool hasUnreadNotification = false,
   ValueChanged<bool>? onAllLights,
   VoidCallback? onViewElectricity,
+  ValueChanged<bool>? onClotheslineToggle,
+  ValueChanged<bool>? onTvToggle,
 }) => MaterialApp(
   theme: SpaceTheme.build(SpaceThemeMode.monochrome),
   home: Scaffold(
@@ -149,9 +178,13 @@ Widget _app({
       gasThreshold: 2000,
       hasUnreadNotification: hasUnreadNotification,
       relayOn: false,
+      clotheslineOn: false,
+      tvOn: true,
       onLightToggle: (_, _) {},
       onAllLights: onAllLights ?? (_) {},
       onRelayToggle: (_) {},
+      onClotheslineToggle: onClotheslineToggle ?? (_) {},
+      onTvToggle: onTvToggle ?? (_) {},
       onLightTap: (_) {},
       onPumpTap: () {},
       onNotificationsTap: () {},

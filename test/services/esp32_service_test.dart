@@ -52,6 +52,39 @@ void main() {
       expect(_statusFor(requests, 'art'), '0');
     },
   );
+
+  test('sends typed actuator commands to the device endpoint', () async {
+    final requests = <Uri>[];
+    final service = Esp32Service(
+      host: '192.168.1.10',
+      client: MockClient((request) async {
+        requests.add(request.url);
+        return http.Response('OK', 200);
+      }),
+    );
+
+    await service.setPump(true);
+    await service.setClothesline(false);
+    await service.setTv(true);
+    await service.setBuzzerEnabled(false);
+
+    expect(requests.map((request) => request.path), everyElement('/device'));
+    expect(requests[0].queryParameters, {'name': 'pompa', 'status': '1'});
+    expect(requests[1].queryParameters, {'name': 'jemuran', 'status': '0'});
+    expect(requests[2].queryParameters, {'name': 'tv', 'status': '1'});
+    expect(requests[3].queryParameters, {'name': 'buzzer', 'status': '0'});
+  });
+
+  test('rejects an unknown actuator before sending a request', () async {
+    final service = Esp32Service(
+      client: MockClient((_) async => http.Response('OK', 200)),
+    );
+
+    expect(
+      () => service.setDevice('unknown', true),
+      throwsA(isA<Esp32Exception>()),
+    );
+  });
 }
 
 String? _statusFor(List<Uri> requests, String room) => requests

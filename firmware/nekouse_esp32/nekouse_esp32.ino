@@ -10,6 +10,7 @@
 #include "EnergyAccumulator.h"
 #include "EnergyStateStore.h"
 #include "FirebaseTelemetry.h"
+#include "ActuatorAutomation.h"
 #include "secrets.h"
 
 // ==========================================
@@ -50,7 +51,13 @@ const int PIN_SOIL = 34;
 const int PIN_RAIN = 35;
 const int PIN_GAS  = 32;
 
-const int PIN_RELAY = 13;
+const int PIN_RELAY_POMPA = 13;
+const int PIN_RELAY_JEMURAN = 12;
+
+// Buzzer aktif dengan input HIGH untuk bunyi.
+const uint8_t PIN_BUZZER = 17;
+const int AMBANG_HUJAN = 2500;
+const int AMBANG_GAS = 400;
 
 // ==========================================
 // 3. STATUS PERANGKAT
@@ -60,7 +67,10 @@ bool stateLampu3 = false;
 bool stateLampu4 = false;
 bool stateLampu5 = false;
 bool stateArt    = false;
-bool stateRelay  = false;
+bool statePompa  = false;
+bool stateTv     = true;
+bool appliedTv   = true;
+ActuatorAutomation automation;
 
 int brightLampu3 = 200;
 int brightLampu4 = 200;
@@ -76,6 +86,7 @@ float humi  = 0.0;
 int valTanah = 0;
 int valHujan = 0;
 int valGas   = 0;
+bool hasSensorReading = false;
 
 unsigned long prevSensorMillis = 0;
 const unsigned long SENSOR_INTERVAL = 1500;
@@ -110,7 +121,7 @@ EnergyInputs currentEnergyInputs() {
   inputs.dapur = stateLampu4;
   inputs.depan = stateLampu5;
   inputs.art = stateArt;
-  inputs.relay = stateRelay;
+  inputs.relay = statePompa;
   inputs.tengahDuty = static_cast<uint8_t>(brightLampu3);
   inputs.dapurDuty = static_cast<uint8_t>(brightLampu4);
   inputs.depanDuty = static_cast<uint8_t>(brightLampu5);
@@ -245,11 +256,25 @@ void updateHardware() {
     stateArt ? brightArt : 0
   );
 
-  // Relay active-low
+  // Kedua relay active-low.
   digitalWrite(
-    PIN_RELAY,
-    stateRelay ? LOW : HIGH
+    PIN_RELAY_POMPA,
+    statePompa ? LOW : HIGH
   );
+  digitalWrite(
+    PIN_RELAY_JEMURAN,
+    automation.clotheslineOn() ? LOW : HIGH
+  );
+  digitalWrite(
+    PIN_BUZZER,
+    automation.buzzerOn() ? HIGH : LOW
+  );
+  if (stateTv != appliedTv) {
+    oled.ssd1306_command(
+      stateTv ? SSD1306_DISPLAYON : SSD1306_DISPLAYOFF
+    );
+    appliedTv = stateTv;
+  }
 }
 
 // ==========================================
@@ -334,7 +359,23 @@ void handleGetSensor() {
   json += ",";
 
   json += "\"relay\":";
-  json += String(stateRelay ? 1 : 0);
+  json += String(statePompa ? 1 : 0);
+  json += ",";
+
+  json += "\"pompa\":";
+  json += String(statePompa ? 1 : 0);
+  json += ",";
+
+  json += "\"jemuran\":";
+  json += String(automation.clotheslineOn() ? 1 : 0);
+  json += ",";
+
+  json += "\"tv\":";
+  json += String(stateTv ? 1 : 0);
+  json += ",";
+
+  json += "\"buzzerEnabled\":";
+  json += String(automation.buzzerEnabled() ? 1 : 0);
 
   json += "}";
 
@@ -499,14 +540,14 @@ void handleControlRelay() {
     return;
   }
 
-  stateRelay =
+  statePompa =
     server.arg("status") == "1";
 
   updateHardware();
 
   Serial.print("Perintah RELAY: ");
   Serial.println(
-    stateRelay ? "NYALA" : "MATI"
+    statePompa ? "NYALA" : "MATI"
   );
 
   server.send(
@@ -514,6 +555,38 @@ void handleControlRelay() {
     "text/plain",
     "OK"
   );
+}
+
+void handleControlDevice() {
+  sendCORS();
+  if (!server.hasArg("name") || !server.hasArg("status")) {
+    server.send(400, "text/plain", "Parameter name atau status tidak ditemukan");
+    return;
+  }
+
+  String name = server.arg("name");
+  String statusArg = server.arg("status");
+  if (statusArg != "0" && statusArg != "1") {
+    server.send(400, "text/plain", "Status harus 0 atau 1");
+    return;
+  }
+  bool status = statusArg == "1";
+
+  if (name == "pompa") {
+    statePompa = status;
+  } else if (name == "jemuran") {
+    automation.setClothesline(status);
+  } else if (name == "tv") {
+    stateTv = status;
+  } else if (name == "buzzer") {
+    automation.setBuzzerEnabled(status);
+  } else {
+    server.send(400, "text/plain", "Nama perangkat tidak valid");
+    return;
+  }
+
+  updateHardware();
+  server.send(200, "text/plain", "OK");
 }
 
 // ==========================================
@@ -724,8 +797,12 @@ void setup() {
   digitalWrite(PIN_KAMAR, HIGH);
 
   // Relay active-low: HIGH = mati
-  pinMode(PIN_RELAY, OUTPUT);
-  digitalWrite(PIN_RELAY, HIGH);
+  pinMode(PIN_RELAY_POMPA, OUTPUT);
+  digitalWrite(PIN_RELAY_POMPA, HIGH);
+  pinMode(PIN_RELAY_JEMURAN, OUTPUT);
+  digitalWrite(PIN_RELAY_JEMURAN, HIGH);
+  pinMode(PIN_BUZZER, OUTPUT);
+  digitalWrite(PIN_BUZZER, LOW);
 
   Serial.begin(115200);
 
@@ -819,6 +896,12 @@ void setup() {
   );
 
   server.on(
+    "/device",
+    HTTP_GET,
+    handleControlDevice
+  );
+
+  server.on(
     "/sensor",
     HTTP_OPTIONS,
     handleOptions
@@ -832,6 +915,12 @@ void setup() {
 
   server.on(
     "/relay",
+    HTTP_OPTIONS,
+    handleOptions
+  );
+
+  server.on(
+    "/device",
     HTTP_OPTIONS,
     handleOptions
   );
@@ -915,6 +1004,15 @@ void loop() {
 
   unsigned long currentMillis = millis();
 
+  if (hasSensorReading) {
+    automation.update(
+      valHujan < AMBANG_HUJAN,
+      valGas > AMBANG_GAS,
+      currentMillis
+    );
+  }
+  updateHardware();
+
   const bool pendingHourSucceeded =
     firebaseTelemetry.takePendingHourSuccess();
   const bool pendingDaySucceeded =
@@ -996,6 +1094,7 @@ void loop() {
     valTanah = analogRead(PIN_SOIL);
     valHujan = analogRead(PIN_RAIN);
     valGas   = analogRead(PIN_GAS);
+    hasSensorReading = true;
 
     updateOLED();
     printSerialStatus();
@@ -1022,7 +1121,7 @@ void loop() {
         stateLampu4,
         stateLampu5,
         stateArt,
-        stateRelay,
+        statePompa,
       };
       firebaseTelemetry.publishLatest(record, actuators);
     }

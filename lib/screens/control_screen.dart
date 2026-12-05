@@ -25,9 +25,13 @@ class ControlScreen extends StatefulWidget {
     required this.gasThreshold,
     required this.hasUnreadNotification,
     required this.relayOn,
+    required this.clotheslineOn,
+    required this.tvOn,
     required this.onLightToggle,
     required this.onAllLights,
     required this.onRelayToggle,
+    required this.onClotheslineToggle,
+    required this.onTvToggle,
     required this.onLightTap,
     required this.onPumpTap,
     required this.onNotificationsTap,
@@ -46,9 +50,13 @@ class ControlScreen extends StatefulWidget {
   final int gasThreshold;
   final bool hasUnreadNotification;
   final bool relayOn;
+  final bool clotheslineOn;
+  final bool tvOn;
   final void Function(RoomLight, bool) onLightToggle;
   final ValueChanged<bool> onAllLights;
   final ValueChanged<bool> onRelayToggle;
+  final ValueChanged<bool> onClotheslineToggle;
+  final ValueChanged<bool> onTvToggle;
   final ValueChanged<RoomLight> onLightTap;
   final VoidCallback onPumpTap;
   final VoidCallback onNotificationsTap;
@@ -75,9 +83,13 @@ class _ControlScreenState extends State<ControlScreen> {
   DateTime? get lastUpdated => widget.lastUpdated;
   int get gasThreshold => widget.gasThreshold;
   bool get relayOn => widget.relayOn;
+  bool get clotheslineOn => widget.clotheslineOn;
+  bool get tvOn => widget.tvOn;
   void Function(RoomLight, bool) get onLightToggle => widget.onLightToggle;
   ValueChanged<bool> get onAllLights => widget.onAllLights;
   ValueChanged<bool> get onRelayToggle => widget.onRelayToggle;
+  ValueChanged<bool> get onClotheslineToggle => widget.onClotheslineToggle;
+  ValueChanged<bool> get onTvToggle => widget.onTvToggle;
   ValueChanged<RoomLight> get onLightTap => widget.onLightTap;
   VoidCallback get onPumpTap => widget.onPumpTap;
   VoidCallback get onNotificationsTap => widget.onNotificationsTap;
@@ -650,7 +662,7 @@ class _ControlScreenState extends State<ControlScreen> {
   );
 
   Widget _devicesPanel(BuildContext context) {
-    final itemCount = rooms.length + (_showPump ? 1 : 0);
+    final itemCount = rooms.length + (_showPump ? 3 : 0);
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
@@ -695,12 +707,36 @@ class _ControlScreenState extends State<ControlScreen> {
               childAspectRatio: .82,
             ),
             itemBuilder: (context, index) {
-              if (_showPump && index == rooms.length) {
-                return _PanelPumpCard(
-                  isOn: relayOn,
+              if (_showPump && index >= rooms.length) {
+                final actuatorIndex = index - rooms.length;
+                if (actuatorIndex == 0) {
+                  return _PanelActuatorCard(
+                    label: 'Pompa Air',
+                    icon: Icons.water_drop_rounded,
+                    isOn: relayOn,
+                    enabled: connected,
+                    toggleKey: const ValueKey('pump-toggle'),
+                    onTap: onPumpTap,
+                    onToggle: onRelayToggle,
+                  );
+                }
+                if (actuatorIndex == 1) {
+                  return _PanelActuatorCard(
+                    label: 'Penarik Jemuran',
+                    icon: Icons.blinds_closed_rounded,
+                    isOn: clotheslineOn,
+                    enabled: connected,
+                    toggleKey: const ValueKey('clothesline-toggle'),
+                    onToggle: onClotheslineToggle,
+                  );
+                }
+                return _PanelActuatorCard(
+                  label: 'TV LCD',
+                  icon: Icons.tv_rounded,
+                  isOn: tvOn,
                   enabled: connected,
-                  onTap: onPumpTap,
-                  onToggle: onRelayToggle,
+                  toggleKey: const ValueKey('tv-toggle'),
+                  onToggle: onTvToggle,
                 );
               }
               final room = rooms[index];
@@ -889,22 +925,28 @@ class _PanelDeviceCard extends StatelessWidget {
   );
 }
 
-class _PanelPumpCard extends StatelessWidget {
-  const _PanelPumpCard({
+class _PanelActuatorCard extends StatelessWidget {
+  const _PanelActuatorCard({
+    required this.label,
+    required this.icon,
     required this.isOn,
     required this.enabled,
-    required this.onTap,
+    required this.toggleKey,
     required this.onToggle,
+    this.onTap,
   });
 
+  final String label;
+  final IconData icon;
   final bool isOn;
   final bool enabled;
-  final VoidCallback onTap;
+  final Key toggleKey;
+  final VoidCallback? onTap;
   final ValueChanged<bool> onToggle;
 
   @override
   Widget build(BuildContext context) => Semantics(
-    label: 'Pompa air, ${isOn ? 'aktif' : 'nonaktif'}',
+    label: '$label, ${isOn ? 'aktif' : 'nonaktif'}',
     button: true,
     child: InkWell(
       onTap: onTap,
@@ -918,9 +960,10 @@ class _PanelPumpCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
-              'Pompa',
-              style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+            Text(
+              label,
+              maxLines: 2,
+              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
             ),
             Text(
               isOn ? 'Aktif' : 'Nonaktif',
@@ -928,18 +971,18 @@ class _PanelPumpCard extends StatelessWidget {
             ),
             Expanded(
               child: Center(
-                child: Opacity(
-                  opacity: isOn ? 1 : .72,
-                  child: Image.asset(
-                    'assets/devices/pompa.png',
-                    fit: BoxFit.contain,
-                    filterQuality: FilterQuality.high,
-                    semanticLabel: 'Gambar pompa air',
-                  ),
+                child: Icon(
+                  icon,
+                  size: 58,
+                  color: isOn ? context.space.active : context.space.inkMuted,
                 ),
               ),
             ),
-            SpaceToggle(value: isOn, onChanged: enabled ? onToggle : null),
+            SpaceToggle(
+              key: toggleKey,
+              value: isOn,
+              onChanged: enabled ? onToggle : null,
+            ),
           ],
         ),
       ),

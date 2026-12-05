@@ -88,8 +88,20 @@ class Esp32Service {
 
   /// Mengontrol relay pompa. Nilai active-low ditangani oleh firmware ESP32,
   /// sehingga Flutter tetap memakai `true` untuk hidup dan `false` untuk mati.
-  Future<void> setRelay(bool isOn) =>
-      _command('/relay', {'status': isOn ? '1' : '0'});
+  Future<void> setRelay(bool isOn) => setPump(isOn);
+
+  Future<void> setDevice(String name, bool isOn) {
+    const names = {'pompa', 'jemuran', 'tv', 'buzzer'};
+    if (!names.contains(name)) {
+      throw const Esp32Exception('Perangkat tidak valid.');
+    }
+    return _command('/device', {'name': name, 'status': isOn ? '1' : '0'});
+  }
+
+  Future<void> setPump(bool value) => setDevice('pompa', value);
+  Future<void> setClothesline(bool value) => setDevice('jemuran', value);
+  Future<void> setTv(bool value) => setDevice('tv', value);
+  Future<void> setBuzzerEnabled(bool value) => setDevice('buzzer', value);
 
   /// Pengirim request bersama untuk endpoint kontrol ESP32.
   /// Semua request dibatasi oleh [timeout] supaya UI tidak menunggu selamanya.

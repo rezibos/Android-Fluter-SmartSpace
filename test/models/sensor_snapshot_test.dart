@@ -15,6 +15,10 @@ void main() {
       'depan': 0,
       'art': 1,
       'relay': 1,
+      'pompa': 1,
+      'jemuran': 1,
+      'tv': 0,
+      'buzzerEnabled': 0,
     });
 
     expect(snapshot.temperature, 28.5);
@@ -26,6 +30,10 @@ void main() {
     expect(snapshot.lightStates['dapur'], isFalse);
     expect(snapshot.lightStates['art'], isTrue);
     expect(snapshot.relayOn, isTrue);
+    expect(snapshot.pumpOn, isTrue);
+    expect(snapshot.clotheslineOn, isTrue);
+    expect(snapshot.tvOn, isFalse);
+    expect(snapshot.buzzerEnabled, isFalse);
   });
 
   test('missing values use safe defaults', () {
@@ -34,6 +42,16 @@ void main() {
     expect(snapshot.temperature, 0);
     expect(snapshot.humidity, 0);
     expect(snapshot.lightStates.values.every((value) => !value), isTrue);
+    expect(snapshot.pumpOn, isFalse);
+    expect(snapshot.clotheslineOn, isFalse);
+    expect(snapshot.tvOn, isTrue);
+    expect(snapshot.buzzerEnabled, isTrue);
+  });
+
+  test('legacy relay state remains the pump fallback', () {
+    final snapshot = SensorSnapshot.fromJson(const {'relay': 1});
+
+    expect(snapshot.pumpOn, isTrue);
   });
 
   test('parses Firebase booleans and timestamp', () {
