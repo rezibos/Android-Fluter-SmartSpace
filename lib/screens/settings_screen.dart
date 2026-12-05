@@ -211,10 +211,10 @@ class SettingsScreen extends StatelessWidget {
                     ),
                     const SizedBox(height: 10),
                     Slider(
-                      value: gasThreshold.toDouble(),
+                      value: gasThreshold.clamp(100, 1000).toDouble(),
                       min: 100,
-                      max: 600,
-                      divisions: 50,
+                      max: 1000,
+                      divisions: 90,
                       onChanged: (value) => onThresholdChanged(value.round()),
                     ),
                     Padding(

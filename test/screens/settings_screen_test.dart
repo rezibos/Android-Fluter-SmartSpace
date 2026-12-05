@@ -48,6 +48,11 @@ void main() {
     expect(find.text('TAMPILAN'), findsOneWidget);
     expect(find.text('Terputus'), findsOneWidget);
 
+    final gasSlider = tester.widget<Slider>(find.byType(Slider));
+    expect(gasSlider.min, 100);
+    expect(gasSlider.max, 1000);
+    expect(gasSlider.divisions, 90);
+
     await tester.tap(find.text('Willy'));
     await tester.tap(find.text('Ubah & tes'));
     expect(profileTapped, isTrue);
