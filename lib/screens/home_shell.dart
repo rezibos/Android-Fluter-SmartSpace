@@ -385,8 +385,10 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
         _lastUpdated = recordedAt;
         _rooms = _rooms
             .map(
-              (room) =>
-                  room.copyWith(isOn: data.lightStates[room.id] ?? room.isOn),
+              (room) => room.copyWith(
+                isOn: data.lightStates[room.id] ?? room.isOn,
+                brightness: data.lightBrightness[room.id] ?? room.brightness,
+              ),
             )
             .toList();
       });

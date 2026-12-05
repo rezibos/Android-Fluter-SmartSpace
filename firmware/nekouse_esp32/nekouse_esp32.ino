@@ -385,6 +385,26 @@ void handleGetSensor() {
   json += String(stateArt ? 1 : 0);
   json += ",";
 
+  json += "\"brightKamar\":";
+  json += String(map(brightKamar, 0, 255, 0, 100));
+  json += ",";
+
+  json += "\"brightTengah\":";
+  json += String(map(brightLampu3, 0, 255, 0, 100));
+  json += ",";
+
+  json += "\"brightDapur\":";
+  json += String(map(brightLampu4, 0, 255, 0, 100));
+  json += ",";
+
+  json += "\"brightDepan\":";
+  json += String(map(brightLampu5, 0, 255, 0, 100));
+  json += ",";
+
+  json += "\"brightArt\":";
+  json += String(map(brightArt, 0, 255, 0, 100));
+  json += ",";
+
   json += "\"relay\":";
   json += String(statePompa ? 1 : 0);
   json += ",";

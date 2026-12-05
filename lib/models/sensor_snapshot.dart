@@ -16,6 +16,7 @@ class SensorSnapshot {
     required this.rain,
     required this.gas,
     required this.lightStates,
+    this.lightBrightness = const {},
     required this.relayOn,
     this.pumpOn = false,
     this.clotheslineOn = false,
@@ -48,6 +49,20 @@ class SensorSnapshot {
               ? uiLightStatusFor(uiRoomFor(room), state(room))
               : false,
       },
+      lightBrightness: {
+        for (final entry in const {
+          'kamar': 'brightKamar',
+          'tengah': 'brightTengah',
+          'dapur': 'brightDapur',
+          'depan': 'brightDepan',
+          'art': 'brightArt',
+        }.entries)
+          if (json[entry.value] is num)
+            uiRoomFor(entry.key): (json[entry.value] as num).toDouble().clamp(
+              10,
+              100,
+            ),
+      },
       relayOn: state('relay'),
       pumpOn: json.containsKey('pompa') ? state('pompa') : state('relay'),
       clotheslineOn: state('jemuran'),
@@ -71,6 +86,7 @@ class SensorSnapshot {
   final int rain;
   final int gas;
   final Map<String, bool> lightStates;
+  final Map<String, double> lightBrightness;
   final bool relayOn;
   final bool pumpOn;
   final bool clotheslineOn;
@@ -86,6 +102,7 @@ class SensorSnapshot {
     rain: rain,
     gas: gas,
     lightStates: lightStates,
+    lightBrightness: lightBrightness,
     relayOn: relayOn,
     pumpOn: pumpOn,
     clotheslineOn: clotheslineOn,

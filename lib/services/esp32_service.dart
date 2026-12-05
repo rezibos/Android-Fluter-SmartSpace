@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:http/http.dart' as http;
@@ -29,6 +30,7 @@ class Esp32Service {
 
   final http.Client _client;
   final Duration timeout;
+  Future<void> _commandTail = Future<void>.value();
 
   /// Alamat ESP32 tanpa protokol dan path, misalnya `192.168.43.120`.
   String host;
@@ -110,9 +112,24 @@ class Esp32Service {
     return _command('/config', {'gasThreshold': value.toString()});
   }
 
+  /// Mengantrekan perintah agar perubahan brightness dan tombol daya selalu
+  /// diterima ESP32 sesuai urutan tindakan pengguna.
+  Future<void> _command(String path, Map<String, String> query) {
+    final result = Completer<void>();
+    _commandTail = _commandTail.then((_) async {
+      try {
+        await _sendCommand(path, query);
+        result.complete();
+      } catch (error, stackTrace) {
+        result.completeError(error, stackTrace);
+      }
+    });
+    return result.future;
+  }
+
   /// Pengirim request bersama untuk endpoint kontrol ESP32.
   /// Semua request dibatasi oleh [timeout] supaya UI tidak menunggu selamanya.
-  Future<void> _command(String path, Map<String, String> query) async {
+  Future<void> _sendCommand(String path, Map<String, String> query) async {
     try {
       final response = await _client.get(_uri(path, query)).timeout(timeout);
       if (response.statusCode != 200) {

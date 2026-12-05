@@ -1,9 +1,45 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:witdget/services/esp32_service.dart';
 
 void main() {
+  test(
+    'serializes brightness and power commands in invocation order',
+    () async {
+      final firstResponse = Completer<http.Response>();
+      final requests = <Uri>[];
+      final service = Esp32Service(
+        host: '192.168.1.10',
+        client: MockClient((request) {
+          requests.add(request.url);
+          if (requests.length == 1) return firstResponse.future;
+          return Future.value(http.Response('OK', 200));
+        }),
+      );
+
+      final brightnessCommand = service.setLight('kamar', true, 10);
+      final offCommand = service.setLight('kamar', false, 10);
+      await Future<void>.delayed(Duration.zero);
+
+      expect(requests, hasLength(1));
+      expect(requests.single.queryParameters, {
+        'ruang': 'kamar',
+        'status': '0',
+        'bright': '10',
+      });
+
+      firstResponse.complete(http.Response('OK', 200));
+      await brightnessCommand;
+      await offCommand;
+
+      expect(requests, hasLength(2));
+      expect(requests.last.queryParameters['status'], '1');
+    },
+  );
+
   test('turning all lights on sends inverted bedroom status', () async {
     final requests = <Uri>[];
     final service = Esp32Service(

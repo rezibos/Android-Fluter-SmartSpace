@@ -14,6 +14,11 @@ void main() {
       'dapur': 1,
       'depan': 0,
       'art': 1,
+      'brightKamar': 10,
+      'brightTengah': 35,
+      'brightDapur': 60,
+      'brightDepan': 85,
+      'brightArt': 100,
       'relay': 1,
       'pompa': 1,
       'jemuran': 1,
@@ -29,6 +34,11 @@ void main() {
     expect(snapshot.lightStates['tengah'], isTrue);
     expect(snapshot.lightStates['dapur'], isFalse);
     expect(snapshot.lightStates['art'], isTrue);
+    expect(snapshot.lightBrightness['kamar'], 10);
+    expect(snapshot.lightBrightness['tengah'], 60);
+    expect(snapshot.lightBrightness['dapur'], 35);
+    expect(snapshot.lightBrightness['depan'], 85);
+    expect(snapshot.lightBrightness['art'], 100);
     expect(snapshot.relayOn, isTrue);
     expect(snapshot.pumpOn, isTrue);
     expect(snapshot.clotheslineOn, isTrue);
@@ -42,6 +52,7 @@ void main() {
     expect(snapshot.temperature, 0);
     expect(snapshot.humidity, 0);
     expect(snapshot.lightStates.values.every((value) => !value), isTrue);
+    expect(snapshot.lightBrightness, isEmpty);
     expect(snapshot.pumpOn, isFalse);
     expect(snapshot.clotheslineOn, isFalse);
     expect(snapshot.tvOn, isTrue);
