@@ -12,6 +12,7 @@
 #include "FirebaseTelemetry.h"
 #include "ActuatorAutomation.h"
 #include "BedroomLightOutput.h"
+#include "ClotheslineRelayOutput.h"
 #include "secrets.h"
 
 // ==========================================
@@ -53,11 +54,7 @@ const int PIN_RAIN = 35;
 const int PIN_GAS  = 32;
 
 const int PIN_RELAY_POMPA = 13;
-const int PIN_SERVO_JEMURAN = 12;
-const int SERVO_MIN_US = 500;
-const int SERVO_MAX_US = 2500;
-const int SERVO_STEP_DEGREES = 2;
-const unsigned long SERVO_STEP_INTERVAL = 20;
+const int PIN_RELAY_JEMURAN = 23;
 
 const uint8_t PIN_BUZZER = 17;
 const int AMBANG_HUJAN = 2500;
@@ -75,8 +72,6 @@ bool stateArt    = false;
 bool statePompa  = false;
 bool stateTv     = true;
 bool appliedTv   = true;
-int servoAngle = 0;
-unsigned long prevServoStepMillis = 0;
 ActuatorAutomation automation;
 
 int brightKamar  = 200;
@@ -265,6 +260,11 @@ void updateHardware() {
     PIN_RELAY_POMPA,
     statePompa ? LOW : HIGH
   );
+
+  digitalWrite(
+    PIN_RELAY_JEMURAN,
+    clotheslineRelayPinHigh(automation.clotheslineOn()) ? HIGH : LOW
+  );
   digitalWrite(
     PIN_BUZZER,
     automation.buzzerOn() ? HIGH : LOW
@@ -274,33 +274,6 @@ void updateHardware() {
       stateTv ? SSD1306_DISPLAYON : SSD1306_DISPLAYOFF
     );
     appliedTv = stateTv;
-  }
-}
-
-void writeServoAngle(int angle) {
-  const int pulseUs = map(
-    constrain(angle, 0, 180),
-    0,
-    180,
-    SERVO_MIN_US,
-    SERVO_MAX_US
-  );
-  const uint32_t duty =
-    (static_cast<uint32_t>(pulseUs) * 65535UL) / 20000UL;
-  ledcWrite(PIN_SERVO_JEMURAN, duty);
-}
-
-void updateServoClothesline(unsigned long currentMillis) {
-  if (currentMillis - prevServoStepMillis < SERVO_STEP_INTERVAL) return;
-  prevServoStepMillis = currentMillis;
-
-  const int targetAngle = automation.clotheslineOn() ? 180 : 0;
-  if (servoAngle < targetAngle) {
-    servoAngle = min(servoAngle + SERVO_STEP_DEGREES, targetAngle);
-    writeServoAngle(servoAngle);
-  } else if (servoAngle > targetAngle) {
-    servoAngle = max(servoAngle - SERVO_STEP_DEGREES, targetAngle);
-    writeServoAngle(servoAngle);
   }
 }
 
@@ -411,6 +384,10 @@ void handleGetSensor() {
 
   json += "\"pompa\":";
   json += String(statePompa ? 1 : 0);
+  json += ",";
+
+  json += "\"dinamo\":";
+  json += String(automation.clotheslineOn() ? 1 : 0);
   json += ",";
 
   json += "\"jemuran\":";
@@ -627,7 +604,7 @@ void handleControlDevice() {
 
   if (name == "pompa") {
     statePompa = status;
-  } else if (name == "jemuran") {
+  } else if (name == "dinamo" || name == "jemuran") {
     automation.setClothesline(status);
   } else if (name == "tv") {
     stateTv = status;
@@ -882,6 +859,10 @@ void setup() {
   // Relay pompa active-low: HIGH = mati.
   pinMode(PIN_RELAY_POMPA, OUTPUT);
   digitalWrite(PIN_RELAY_POMPA, HIGH);
+
+  // Relay Jemuran active-low: HIGH memastikan relay mati saat boot.
+  pinMode(PIN_RELAY_JEMURAN, OUTPUT);
+  digitalWrite(PIN_RELAY_JEMURAN, HIGH);
   pinMode(PIN_BUZZER, OUTPUT);
   digitalWrite(PIN_BUZZER, LOW);
 
@@ -942,13 +923,6 @@ void setup() {
     5000,
     8
   );
-
-  ledcAttach(
-    PIN_SERVO_JEMURAN,
-    50,
-    16
-  );
-  writeServoAngle(servoAngle);
 
   // Semua lampu dipastikan mati di awal
   semuaLampuMati();
@@ -1118,7 +1092,6 @@ void loop() {
       currentMillis
     );
   }
-  updateServoClothesline(currentMillis);
   updateHardware();
 
   const bool pendingHourSucceeded =
