@@ -15,6 +15,8 @@ void ActuatorAutomation::update(
     rainBeepsRemaining_ = 3;
     rainToneOn_ = true;
     phaseStartedAt_ = nowMs;
+  } else if (!raining && wasRaining_) {
+    clotheslineOn_ = false;
   }
   wasRaining_ = raining;
   gasDanger_ = gasDanger;

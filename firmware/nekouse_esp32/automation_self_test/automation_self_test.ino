@@ -18,6 +18,9 @@ void setup() {
   expectState("bunyi hujan pertama", automation.buzzerOn(), true);
   automation.update(true, false, 1200);
   expectState("jeda setelah bunyi", automation.buzzerOn(), false);
+  automation.update(false, false, 1250);
+  expectState("cerah mematikan jemuran", automation.clotheslineOn(), false);
+  automation.update(true, false, 1275);
   automation.setClothesline(false);
   automation.update(true, false, 1300);
   expectState("manual mati tetap dihormati", automation.clotheslineOn(), false);
