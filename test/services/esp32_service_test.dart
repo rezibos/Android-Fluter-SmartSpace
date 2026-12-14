@@ -40,7 +40,7 @@ void main() {
     },
   );
 
-  test('turning all lights on sends status one for every room', () async {
+  test('turning all lights on uses the firmware bulk endpoint once', () async {
     final requests = <Uri>[];
     final service = Esp32Service(
       host: '192.168.1.10',
@@ -52,16 +52,12 @@ void main() {
 
     await service.setAllLights(true, 80);
 
-    expect(requests, hasLength(5));
-    expect(_statusFor(requests, 'kamar'), '1');
-    expect(_statusFor(requests, 'tengah'), '1');
-    expect(_statusFor(requests, 'dapur'), '1');
-    expect(_statusFor(requests, 'depan'), '1');
-    expect(_statusFor(requests, 'art'), '1');
-    expect(
-      requests.any((uri) => uri.queryParameters['ruang'] == 'semua'),
-      isFalse,
-    );
+    expect(requests, hasLength(1));
+    expect(requests.single.queryParameters, {
+      'ruang': 'semua',
+      'status': '1',
+      'bright': '80',
+    });
   });
 
   test('turning all lights off sends status zero for every room', () async {
@@ -76,11 +72,12 @@ void main() {
 
     await service.setAllLights(false, 80);
 
-    expect(_statusFor(requests, 'kamar'), '0');
-    expect(_statusFor(requests, 'tengah'), '0');
-    expect(_statusFor(requests, 'dapur'), '0');
-    expect(_statusFor(requests, 'depan'), '0');
-    expect(_statusFor(requests, 'art'), '0');
+    expect(requests, hasLength(1));
+    expect(requests.single.queryParameters, {
+      'ruang': 'semua',
+      'status': '0',
+      'bright': '80',
+    });
   });
 
   test('sends typed actuator commands to the device endpoint', () async {
@@ -141,7 +138,3 @@ void main() {
     expect(() => service.setGasThreshold(4096), throwsA(isA<Esp32Exception>()));
   });
 }
-
-String? _statusFor(List<Uri> requests, String room) => requests
-    .singleWhere((uri) => uri.queryParameters['ruang'] == room)
-    .queryParameters['status'];

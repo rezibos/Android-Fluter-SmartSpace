@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 
 import '../theme/space_theme.dart';
@@ -7,6 +9,7 @@ class SettingsScreen extends StatelessWidget {
   const SettingsScreen({
     super.key,
     required this.profileName,
+    this.profilePhotoBase64,
     required this.connected,
     required this.host,
     required this.gasThreshold,
@@ -24,6 +27,7 @@ class SettingsScreen extends StatelessWidget {
   });
 
   final String profileName;
+  final String? profilePhotoBase64;
   final bool connected;
   final String host;
   final int gasThreshold;
@@ -79,6 +83,12 @@ class SettingsScreen extends StatelessWidget {
                     CircleAvatar(
                       radius: 24,
                       backgroundColor: context.space.onActive,
+                      foregroundImage: profilePhotoBase64 == null
+                          ? null
+                          : MemoryImage(base64Decode(profilePhotoBase64!)),
+                      onForegroundImageError: profilePhotoBase64 == null
+                          ? null
+                          : (_, _) {},
                       child: Text(
                         profileName.trim().isEmpty
                             ? '?'
@@ -104,7 +114,7 @@ class SettingsScreen extends StatelessWidget {
                           ),
                           const SizedBox(height: 2),
                           Text(
-                            'Profil Firebase',
+                            'Profil Kamu',
                             style: TextStyle(
                               color: context.space.onActive.withValues(
                                 alpha: .72,

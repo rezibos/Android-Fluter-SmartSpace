@@ -6,6 +6,13 @@ import 'package:witdget/screens/control_screen.dart';
 import 'package:witdget/theme/space_theme.dart';
 
 void main() {
+  void usePhoneViewport(WidgetTester tester) {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+  }
+
   group('greetingForHour', () {
     test('maps boundary hours to the correct local-time greeting', () {
       const cases = {
@@ -28,6 +35,7 @@ void main() {
   testWidgets('shows device actions in a bottom sheet and forwards choices', (
     tester,
   ) async {
+    usePhoneViewport(tester);
     final choices = <bool>[];
     await tester.pumpWidget(_app(onAllLights: choices.add));
 
@@ -60,6 +68,7 @@ void main() {
   testWidgets('does not open device actions while disconnected', (
     tester,
   ) async {
+    usePhoneViewport(tester);
     await tester.pumpWidget(_app(connected: false));
 
     final actionsButton = find.byKey(const ValueKey('device-actions-button'));
@@ -73,6 +82,7 @@ void main() {
   testWidgets('dismisses open device actions when connection drops', (
     tester,
   ) async {
+    usePhoneViewport(tester);
     final choices = <bool>[];
     await tester.pumpWidget(_app(onAllLights: choices.add));
 
@@ -92,6 +102,7 @@ void main() {
   testWidgets('shows the unread notification badge only when requested', (
     tester,
   ) async {
+    usePhoneViewport(tester);
     await tester.pumpWidget(_app(hasUnreadNotification: true));
     expect(find.text('+1'), findsOneWidget);
 
@@ -100,6 +111,7 @@ void main() {
   });
 
   testWidgets('electricity panel opens the electricity page', (tester) async {
+    usePhoneViewport(tester);
     var opened = false;
     await tester.pumpWidget(_app(onViewElectricity: () => opened = true));
 
@@ -111,6 +123,7 @@ void main() {
   testWidgets('header greeting uses the current profile username', (
     tester,
   ) async {
+    usePhoneViewport(tester);
     await tester.pumpWidget(_app(profileName: 'rezi_batam'));
 
     expect(find.textContaining('REZI_BATAM'), findsOneWidget);
@@ -118,10 +131,7 @@ void main() {
   });
 
   testWidgets('shows and controls pump clothesline and TV LCD', (tester) async {
-    tester.view.physicalSize = const Size(1080, 2400);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
+    usePhoneViewport(tester);
     final clotheslineValues = <bool>[];
     final tvValues = <bool>[];
     var clotheslineOpened = false;

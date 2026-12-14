@@ -806,12 +806,56 @@ void printSerialStatus() {
 // ==========================================
 // 15. KONEKSI WIFI
 // ==========================================
+const char* wifiStatusText(wl_status_t status) {
+  switch (status) {
+    case WL_NO_SSID_AVAIL:
+      return "SSID tidak ditemukan";
+    case WL_CONNECT_FAILED:
+      return "Koneksi gagal (periksa password/keamanan WiFi)";
+    case WL_CONNECTION_LOST:
+      return "Koneksi terputus";
+    case WL_DISCONNECTED:
+      return "Belum terhubung";
+    case WL_CONNECTED:
+      return "Terhubung";
+    default:
+      return "Status tidak diketahui";
+  }
+}
+
 void connectWiFi() {
   Serial.print("Menghubungkan ke WiFi: ");
   Serial.println(WIFI_SSID);
 
   WiFi.mode(WIFI_STA);
   WiFi.setSleep(false);
+
+  Serial.println("Memindai jaringan WiFi...");
+  const int jumlahWifi = WiFi.scanNetworks();
+  bool ssidDitemukan = false;
+
+  if (jumlahWifi < 0) {
+    Serial.println("Pemindaian WiFi gagal.");
+  } else {
+    for (int index = 0; index < jumlahWifi; index++) {
+      if (WiFi.SSID(index) == WIFI_SSID) {
+        ssidDitemukan = true;
+        Serial.print("SSID ditemukan | Sinyal: ");
+        Serial.print(WiFi.RSSI(index));
+        Serial.print(" dBm | Channel: ");
+        Serial.println(WiFi.channel(index));
+        break;
+      }
+    }
+
+    if (!ssidDitemukan) {
+      Serial.println(
+        "SSID tidak ditemukan. Pastikan hotspot aktif dan memakai 2.4 GHz."
+      );
+    }
+  }
+  WiFi.scanDelete();
+
   WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
 
   int retry = 0;
@@ -837,6 +881,10 @@ void connectWiFi() {
   } else {
     Serial.println();
     Serial.println("Gagal tersambung ke WiFi.");
+    Serial.print("Kode status: ");
+    Serial.print(static_cast<int>(WiFi.status()));
+    Serial.print(" | ");
+    Serial.println(wifiStatusText(WiFi.status()));
 
     previousWifiConnected = false;
   }

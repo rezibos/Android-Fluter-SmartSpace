@@ -393,12 +393,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
             .toList();
       });
     } catch (_) {
-      if (mounted) {
-        setState(() {
-          _syncNotifications({AppNotificationType.hubOffline}, DateTime.now());
-          _connected = false;
-        });
-      }
+      _markHubOffline();
     } finally {
       _pollInFlight = false;
     }
@@ -434,6 +429,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     } catch (_) {
       if (!mounted) return;
       setState(() => _rooms[index] = previous);
+      _markHubOffline();
       _showFailure();
     }
   }
@@ -449,6 +445,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     } catch (_) {
       if (!mounted) return;
       setState(() => _rooms = previous);
+      _markHubOffline();
       _showFailure();
     }
   }
@@ -463,6 +460,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     } catch (_) {
       if (!mounted) return false;
       setState(() => _relayOn = previous);
+      _markHubOffline();
       _showFailure();
       return false;
     }
@@ -477,6 +475,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     } catch (_) {
       if (!mounted) return false;
       setState(() => _clotheslineOn = previous);
+      _markHubOffline();
       _showFailure();
       return false;
     }
@@ -491,6 +490,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     } catch (_) {
       if (!mounted) return false;
       setState(() => _tvOn = previous);
+      _markHubOffline();
       _showFailure();
       return false;
     }
@@ -504,7 +504,10 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
       _lastSyncedBuzzerEnabled = value;
     } catch (_) {
       _lastSyncedBuzzerEnabled = null;
-      if (mounted && _connected) _showFailure();
+      if (mounted && _connected) {
+        _markHubOffline();
+        _showFailure();
+      }
     }
   }
 
@@ -516,7 +519,10 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
       _lastSyncedGasThreshold = value;
     } catch (_) {
       _lastSyncedGasThreshold = null;
-      if (mounted && _connected) _showFailure();
+      if (mounted && _connected) {
+        _markHubOffline();
+        _showFailure();
+      }
     }
   }
 
@@ -530,8 +536,17 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     } catch (_) {
       if (!mounted) return;
       setState(() => _rooms[index] = previous);
+      _markHubOffline();
       _showFailure();
     }
+  }
+
+  void _markHubOffline() {
+    if (!mounted) return;
+    setState(() {
+      _syncNotifications({AppNotificationType.hubOffline}, DateTime.now());
+      _connected = false;
+    });
   }
 
   void _showFailure() => ScaffoldMessenger.of(context).showSnackBar(
@@ -793,6 +808,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
       ),
       SettingsScreen(
         profileName: _profile?.username ?? 'Profil',
+        profilePhotoBase64: _profile?.photoBase64,
         connected: _connected,
         host: widget.service.host,
         gasThreshold: _gasThreshold,
@@ -838,7 +854,6 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
             children: [
               _navItem(0, Icons.tune_rounded, 'Kontrol'),
               _navItem(1, Icons.show_chart_rounded, 'Grafik'),
-              _nekouseNavItem(),
               _navItem(3, Icons.bolt_outlined, 'Listrik'),
               _navItem(4, Icons.settings_outlined, 'Profil'),
             ],
@@ -886,56 +901,22 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
                 ),
                 if (showLabel) ...[
                   const SizedBox(width: 7),
-                  Text(
-                    label,
-                    overflow: TextOverflow.fade,
-                    softWrap: false,
-                    style: TextStyle(
-                      color: context.space.onActive,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
+                  Flexible(
+                    child: Text(
+                      label,
+                      overflow: TextOverflow.fade,
+                      softWrap: false,
+                      style: TextStyle(
+                        color: context.space.onActive,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                   ),
                 ],
               ],
             );
           },
-        ),
-      ),
-    );
-  }
-
-  Widget _nekouseNavItem() {
-    final selected = _tab == 2;
-    return Semantics(
-      label: 'Nekouse',
-      button: true,
-      selected: selected,
-      child: InkWell(
-        onTap: () => setState(() => _tab = 2),
-        customBorder: const CircleBorder(),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 200),
-          width: 54,
-          height: 54,
-          transform: Matrix4.translationValues(0, selected ? -8 : -5, 0),
-          decoration: BoxDecoration(
-            color: context.space.active,
-            shape: BoxShape.circle,
-            border: Border.all(color: context.space.surface, width: 4),
-            boxShadow: [
-              BoxShadow(
-                color: context.space.active.withValues(alpha: .28),
-                blurRadius: 16,
-                offset: const Offset(0, 7),
-              ),
-            ],
-          ),
-          child: Icon(
-            Icons.pets_rounded,
-            color: context.space.onActive,
-            size: 25,
-          ),
         ),
       ),
     );

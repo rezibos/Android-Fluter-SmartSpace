@@ -43,7 +43,11 @@ class _SensorScreenState extends State<SensorScreen> {
     super.initState();
     final latest = widget.latest;
     if (latest != null) _recordLive(latest);
-    _load(_range);
+    _load(
+      widget.connected && latest != null
+          ? HistoryRange.live
+          : HistoryRange.day,
+    );
   }
 
   Future<void> _load(HistoryRange range) async {
@@ -115,6 +119,11 @@ class _SensorScreenState extends State<SensorScreen> {
   @override
   void didUpdateWidget(covariant SensorScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.connected &&
+        !widget.connected &&
+        _range == HistoryRange.live) {
+      _load(HistoryRange.day);
+    }
     final latest = widget.latest;
     if (latest != null && latest != oldWidget.latest) {
       _recordLive(latest);

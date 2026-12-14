@@ -20,4 +20,14 @@ void main() {
       throwsFormatException,
     );
   });
+
+  test('profile payload accepts an optional Firebase photo', () {
+    final profile = UserProfile.fromMap({
+      'username': 'rezi',
+      'phone': '08123456789',
+      'photoBase64': 'AQID',
+    });
+
+    expect(profile.photoBase64, 'AQID');
+  });
 }

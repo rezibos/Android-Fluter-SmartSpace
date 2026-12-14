@@ -47,6 +47,8 @@ void main() {
     expect(find.text('KEAMANAN SENSOR'), findsOneWidget);
     expect(find.text('TAMPILAN'), findsOneWidget);
     expect(find.text('Terputus'), findsOneWidget);
+    expect(find.text('Profil Kamu'), findsOneWidget);
+    expect(find.text('Profil Firebase'), findsNothing);
 
     final gasSlider = tester.widget<Slider>(find.byType(Slider));
     expect(gasSlider.min, 100);

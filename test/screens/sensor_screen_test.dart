@@ -45,6 +45,10 @@ void main() {
   testWidgets('shows the approved history layout and five ordered cards', (
     tester,
   ) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
     final service = RecordingSensorDataService(history: [snapshot]);
     await tester.pumpWidget(app(service));
     await tester.pumpAndSettle();
@@ -135,7 +139,7 @@ void main() {
   });
 
   testWidgets(
-    'offline state keeps history available without an inline banner',
+    'offline state opens daily history without waiting for live samples',
     (tester) async {
       final historical = SensorSnapshot.fromJson({
         'suhu': 25,
@@ -151,15 +155,40 @@ void main() {
       await tester.pumpWidget(app(service, connected: false));
       await tester.pumpAndSettle();
 
-      await tester.tap(find.text('Hari'));
-      await tester.pumpAndSettle();
-
+      expect(service.calls, hasLength(1));
+      expect(service.calls.single.to, now);
       expect(
-        find.text('ESP32 offline · menampilkan pembacaan terakhir'),
-        findsNothing,
+        service.calls.single.from,
+        now.subtract(const Duration(days: 1)),
       );
       expect(find.text('GAS'), findsOneWidget);
+      expect(find.text('100 ADC'), findsWidgets);
       expect(find.text('551 ADC'), findsOneWidget);
     },
   );
+
+  testWidgets('connection loss switches a live chart to daily history', (
+    tester,
+  ) async {
+    final historical = SensorSnapshot.fromJson({
+      'suhu': 25,
+      'udara': 50,
+      'tanah': 1800,
+      'hujan': 3000,
+      'gas': 100,
+      'timestamp': now
+          .subtract(const Duration(hours: 1))
+          .millisecondsSinceEpoch,
+    });
+    final service = RecordingSensorDataService(history: [historical]);
+    await tester.pumpWidget(app(service));
+    await tester.pumpAndSettle();
+    expect(service.calls, isEmpty);
+
+    await tester.pumpWidget(app(service, connected: false));
+    await tester.pumpAndSettle();
+
+    expect(service.calls, hasLength(1));
+    expect(find.text('100 ADC'), findsWidgets);
+  });
 }

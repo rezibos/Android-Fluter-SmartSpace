@@ -1,7 +1,10 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:witdget/screens/detail_screens.dart';
 import 'package:witdget/services/profile_service.dart';
+import 'package:witdget/services/profile_photo_picker.dart';
 import 'package:witdget/theme/space_theme.dart';
 
 void main() {
@@ -56,4 +59,85 @@ void main() {
     expect(find.text('+62 812 3456 7890'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('tapping avatar uploads the selected gallery photo', (
+    tester,
+  ) async {
+    final profileService = MemoryProfileService();
+    final picker = _FakeProfilePhotoPicker(
+      ProfilePhotoPickResult.selected(
+        PickedProfilePhoto(
+          bytes: Uint8List.fromList([1, 2, 3]),
+          extension: 'jpg',
+        ),
+      ),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: SpaceTheme.build(SpaceThemeMode.monochrome),
+        home: Scaffold(
+          body: ProfileSheet(
+            profileService: profileService,
+            photoPicker: picker,
+            onLogout: () async {},
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byIcon(Icons.camera_alt_rounded), findsOneWidget);
+
+    await tester.tap(find.bySemanticsLabel('Ubah foto profil'));
+    await tester.pumpAndSettle();
+
+    expect(picker.pickCalls, 1);
+    expect(profileService.profile.photoBase64, 'AQID');
+    expect(
+      find.text('Izin galeri diperlukan untuk memilih foto profil.'),
+      findsNothing,
+    );
+  });
+
+  testWidgets('denied gallery permission shows a clear message', (
+    tester,
+  ) async {
+    final picker = _FakeProfilePhotoPicker(
+      const ProfilePhotoPickResult.permissionDenied(),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: SpaceTheme.build(SpaceThemeMode.monochrome),
+        home: Scaffold(
+          body: ProfileSheet(
+            profileService: MemoryProfileService(),
+            photoPicker: picker,
+            onLogout: () async {},
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.bySemanticsLabel('Ubah foto profil'));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('Izin galeri diperlukan untuk memilih foto profil.'),
+      findsOneWidget,
+    );
+  });
+}
+
+class _FakeProfilePhotoPicker implements ProfilePhotoPicker {
+  _FakeProfilePhotoPicker(this.result);
+
+  final ProfilePhotoPickResult result;
+  int pickCalls = 0;
+
+  @override
+  Future<ProfilePhotoPickResult> pick() async {
+    pickCalls++;
+    return result;
+  }
 }

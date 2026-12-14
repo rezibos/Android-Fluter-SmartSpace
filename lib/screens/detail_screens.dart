@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
@@ -8,6 +9,7 @@ import '../models/room_light.dart';
 import '../models/user_profile.dart';
 import '../services/device_activity_store.dart';
 import '../services/profile_service.dart';
+import '../services/profile_photo_picker.dart';
 import '../services/pump_activity_store.dart';
 import '../theme/space_theme.dart';
 import '../widgets/space_widgets.dart';
@@ -1173,10 +1175,12 @@ class ProfileSheet extends StatefulWidget {
     super.key,
     required this.profileService,
     required this.onLogout,
+    this.photoPicker,
   });
 
   final ProfileService profileService;
   final Future<void> Function() onLogout;
+  final ProfilePhotoPicker? photoPicker;
 
   @override
   State<ProfileSheet> createState() => _ProfileSheetState();
@@ -1188,8 +1192,13 @@ class _ProfileSheetState extends State<ProfileSheet> {
   final _phoneController = TextEditingController();
   bool _loading = true;
   bool _saving = false;
+  bool _uploadingPhoto = false;
   String? _error;
   String _displayUsername = '';
+  String? _photoBase64;
+
+  ProfilePhotoPicker get _photoPicker =>
+      widget.photoPicker ?? PlatformProfilePhotoPicker();
 
   @override
   void initState() {
@@ -1216,6 +1225,7 @@ class _ProfileSheetState extends State<ProfileSheet> {
       _phoneController.text = profile.phone;
       setState(() {
         _displayUsername = profile.username;
+        _photoBase64 = profile.photoBase64;
         _loading = false;
       });
     } on ProfileException catch (error) {
@@ -1236,6 +1246,7 @@ class _ProfileSheetState extends State<ProfileSheet> {
     final profile = UserProfile(
       username: _usernameController.text.trim(),
       phone: _phoneController.text.trim(),
+      photoBase64: _photoBase64,
     );
     try {
       final saved = await widget.profileService.save(profile);
@@ -1245,6 +1256,51 @@ class _ProfileSheetState extends State<ProfileSheet> {
       setState(() {
         _saving = false;
         _error = error.message;
+      });
+    }
+  }
+
+  Future<void> _pickAndUploadPhoto() async {
+    if (_uploadingPhoto) return;
+    setState(() {
+      _uploadingPhoto = true;
+      _error = null;
+    });
+    try {
+      final result = await _photoPicker.pick();
+      if (!mounted) return;
+      if (result.type == ProfilePhotoPickResultType.permissionDenied) {
+        setState(() {
+          _uploadingPhoto = false;
+          _error = 'Izin galeri diperlukan untuk memilih foto profil.';
+        });
+        return;
+      }
+      final photo = result.photo;
+      if (photo == null) {
+        setState(() => _uploadingPhoto = false);
+        return;
+      }
+      final saved = await widget.profileService.uploadPhoto(
+        photo.bytes,
+        photo.extension,
+      );
+      if (!mounted) return;
+      setState(() {
+        _photoBase64 = saved.photoBase64;
+        _uploadingPhoto = false;
+      });
+    } on ProfileException catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _uploadingPhoto = false;
+        _error = error.message;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _uploadingPhoto = false;
+        _error = 'Galeri tidak dapat dibuka. Coba lagi.';
       });
     }
   }
@@ -1270,13 +1326,76 @@ class _ProfileSheetState extends State<ProfileSheet> {
                   style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
                 ),
                 const SizedBox(height: 18),
-                CircleAvatar(
-                  radius: 42,
-                  backgroundColor: context.space.muted,
-                  child: Icon(
-                    Icons.person_outline,
-                    color: context.space.ink,
-                    size: 40,
+                Center(
+                  child: Semantics(
+                    button: true,
+                    label: 'Ubah foto profil',
+                    child: InkWell(
+                      onTap: _uploadingPhoto ? null : _pickAndUploadPhoto,
+                      customBorder: const CircleBorder(),
+                      child: SizedBox.square(
+                        dimension: 94,
+                        child: Stack(
+                          clipBehavior: Clip.none,
+                          alignment: Alignment.center,
+                          children: [
+                            CircleAvatar(
+                              radius: 42,
+                              backgroundColor: context.space.muted,
+                              foregroundImage: _photoBase64 == null
+                                  ? null
+                                  : MemoryImage(base64Decode(_photoBase64!)),
+                              onForegroundImageError: _photoBase64 == null
+                                  ? null
+                                  : (_, _) {},
+                              child: Icon(
+                                Icons.person_outline,
+                                color: context.space.ink,
+                                size: 40,
+                              ),
+                            ),
+                            Positioned(
+                              right: 1,
+                              bottom: 1,
+                              child: Container(
+                                width: 31,
+                                height: 31,
+                                decoration: BoxDecoration(
+                                  color: context.space.active,
+                                  shape: BoxShape.circle,
+                                  border: Border.all(
+                                    color: context.space.surface,
+                                    width: 3,
+                                  ),
+                                ),
+                                child: Icon(
+                                  Icons.camera_alt_rounded,
+                                  color: context.space.onActive,
+                                  size: 16,
+                                ),
+                              ),
+                            ),
+                            if (_uploadingPhoto)
+                              const SizedBox.square(
+                                dimension: 28,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 3,
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Center(
+                  child: Text(
+                    'Ketuk foto untuk memilih dari galeri',
+                    style: TextStyle(
+                      color: context.space.inkMuted,
+                      fontSize: 12,
+                    ),
                   ),
                 ),
                 const SizedBox(height: 10),

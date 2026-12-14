@@ -25,7 +25,7 @@ class Esp32Service {
   Esp32Service({
     this.host = '10.202.121.60',
     http.Client? client,
-    this.timeout = const Duration(seconds: 3),
+    this.timeout = const Duration(milliseconds: 1500),
   }) : _client = client ?? http.Client();
 
   final http.Client _client;
@@ -81,11 +81,13 @@ class Esp32Service {
     });
   }
 
-  /// Mengontrol seluruh lampu sambil tetap menerapkan polaritas tiap ruangan.
+  /// Mengontrol seluruh lampu dengan satu request bulk yang didukung firmware.
   Future<void> setAllLights(bool isOn, int brightness) async {
-    for (final room in const ['kamar', 'tengah', 'dapur', 'depan', 'art']) {
-      await setLight(room, isOn, brightness);
-    }
+    await _command('/lampu', {
+      'ruang': 'semua',
+      'status': isOn ? '1' : '0',
+      'bright': brightness.clamp(10, 100).toString(),
+    });
   }
 
   /// Mengontrol relay pompa. Nilai active-low ditangani oleh firmware ESP32,

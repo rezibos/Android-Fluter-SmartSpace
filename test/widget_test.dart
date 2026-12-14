@@ -44,6 +44,13 @@ class FakeEsp32Service extends Esp32Service {
   void dispose() {}
 }
 
+class FailingCommandEsp32Service extends FakeEsp32Service {
+  @override
+  Future<void> setRelay(bool isOn) async {
+    throw const Esp32Exception('Hub mati.');
+  }
+}
+
 class CountingSensorDataService extends MemorySensorDataService {
   CountingSensorDataService()
     : super(
@@ -116,6 +123,10 @@ void main() {
   testWidgets('bottom navigation switches between the three main screens', (
     tester,
   ) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
     await tester.pumpWidget(
       NekouseApp(
         service: FakeEsp32Service(),
@@ -161,14 +172,41 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Konsumsi Listrik'), findsOneWidget);
 
-    await tester.tap(find.bySemanticsLabel('Nekouse'));
-    await tester.pumpAndSettle();
-    expect(find.text('PENJAGA RUMAH'), findsNothing);
-
     await tester.tap(find.byIcon(Icons.settings_outlined));
     await tester.pumpAndSettle();
-    expect(find.text('Keamanan Sensor'), findsOneWidget);
+    expect(find.text('KEAMANAN SENSOR'), findsOneWidget);
     expect(find.byIcon(Icons.settings_outlined), findsOneWidget);
+  });
+
+  testWidgets('failed device command immediately marks the hub offline', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      NekouseApp(
+        service: FailingCommandEsp32Service(),
+        energyStore: MemoryDailyEnergyStore(),
+        authService: MemoryAuthService(signedIn: true),
+        hostStore: MemoryHostStore('192.168.1.10'),
+        sensorDataService: CountingSensorDataService(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byTooltip('Sinkronkan hub'), findsOneWidget);
+    final pumpToggle = find.byKey(const ValueKey('pump-toggle'));
+    await tester.ensureVisible(pumpToggle);
+    await tester.pumpAndSettle();
+    await tester.tap(pumpToggle);
+    await tester.pumpAndSettle();
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, 2400));
+    await tester.pumpAndSettle();
+
+    expect(find.byTooltip('Sambungkan hub'), findsOneWidget);
   });
 
   testWidgets(
